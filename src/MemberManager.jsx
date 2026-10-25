@@ -1,0 +1,1061 @@
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "./supabase";
+
+const GROUPS_KEY = "empleader_groups";
+const ROLES_KEY = "empleader_leadership_roles";
+const APPOINTMENTS_KEY = "empleader_leadership_appointments";
+
+function readStored(key) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+function today() {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function emptyForm() {
+  return {
+    fullName: "",
+    email: "",
+    phone: "",
+    dateOfBirth: "",
+    dateJoined: today(),
+  };
+}
+
+function initials(name) {
+  return String(name || "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0] || "")
+    .join("")
+    .toUpperCase();
+}
+
+function formatDate(value) {
+  if (!value) return "Not provided";
+
+  const parts = value.split("-");
+  if (parts.length !== 3) return value;
+
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function mapMember(row) {
+  return {
+    id: row.id,
+    communityId: row.community_id,
+    fullName: row.full_name,
+    email: row.email || "",
+    phone: row.phone || "",
+    dateOfBirth: row.date_of_birth || "",
+    dateJoined: row.date_joined || "",
+  };
+}
+
+export default function MemberManager({
+  community,
+  workspace,
+  onMembersChanged,
+}) {
+  const workspaceId = workspace?.id || community?.workspace_id;
+
+  const [members, setMembers] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [roles, setRoles] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState(null);
+
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(emptyForm);
+
+  const memberColumns =
+    "minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 20px";
+
+  // ========================================
+  // LOAD MEMBERS FROM SUPABASE
+  // ========================================
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadMembers() {
+      setLoading(true);
+      setError("");
+      setMembers([]);
+      setSelectedId(null);
+
+      if (!workspaceId || !community?.id) {
+        setError("Workspace or community information is missing.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const { data, error: loadError } = await supabase
+          .from("members")
+          .select(
+            "id, community_id, full_name, email, phone, date_of_birth, date_joined"
+          )
+          .eq("workspace_id", workspaceId)
+          .eq("community_id", community.id)
+          .order("full_name", { ascending: true });
+
+        if (loadError) throw loadError;
+        if (!active) return;
+
+        const loaded = (data || []).map(mapMember);
+
+        setMembers(loaded);
+        onMembersChanged?.(loaded, community.id);
+      } catch (err) {
+        if (active) {
+          setError(err.message || "Unable to load members.");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadMembers();
+
+    return () => {
+      active = false;
+    };
+  }, [community?.id, workspaceId]);
+
+  // ========================================
+  // TEMPORARY GROUP AND LEADERSHIP DISPLAY
+  // ========================================
+
+  useEffect(() => {
+    function refreshRelatedData() {
+      setGroups(readStored(GROUPS_KEY));
+      setRoles(readStored(ROLES_KEY));
+      setAppointments(readStored(APPOINTMENTS_KEY));
+    }
+
+    refreshRelatedData();
+
+    window.addEventListener(
+      "empleader-groups-changed",
+      refreshRelatedData
+    );
+
+    window.addEventListener(
+      "empleader-leadership-changed",
+      refreshRelatedData
+    );
+
+    window.addEventListener("storage", refreshRelatedData);
+
+    return () => {
+      window.removeEventListener(
+        "empleader-groups-changed",
+        refreshRelatedData
+      );
+
+      window.removeEventListener(
+        "empleader-leadership-changed",
+        refreshRelatedData
+      );
+
+      window.removeEventListener("storage", refreshRelatedData);
+    };
+  }, []);
+
+  const communityGroups = useMemo(() => {
+    return groups.filter(
+      (group) =>
+        String(group.communityId) === String(community.id)
+    );
+  }, [groups, community.id]);
+
+  function getGroupNames(member) {
+    const assigned = communityGroups.filter((group) =>
+      (group.memberIds || []).includes(member.id)
+    );
+
+    return assigned.length
+      ? assigned.map((group) => group.name).join(", ")
+      : "No group";
+  }
+
+  function getRoleNames(member) {
+    const names = appointments
+      .filter(
+        (appointment) =>
+          String(appointment.communityId) ===
+            String(community.id) &&
+          String(appointment.memberId) ===
+            String(member.id) &&
+          appointment.status === "active"
+      )
+      .map((appointment) => {
+        const role = roles.find(
+          (item) =>
+            String(item.id) === String(appointment.roleId)
+        );
+
+        const group = communityGroups.find(
+          (item) =>
+            String(item.id) === String(appointment.groupId)
+        );
+
+        if (!role) return null;
+
+        return group
+          ? `${role.name} — ${group.name}`
+          : role.name;
+      })
+      .filter(Boolean);
+
+    communityGroups.forEach((group) => {
+      if ((group.leaderIds || []).includes(member.id)) {
+        const label = `Leader — ${group.name}`;
+
+        if (!names.includes(label)) names.push(label);
+      }
+    });
+
+    return [...new Set(names)].join(", ") || "No role";
+  }
+
+  // ========================================
+  // SEARCH MEMBERS
+  // ========================================
+
+  const visibleMembers = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    return members
+      .filter((member) => {
+        const text = [
+          member.fullName,
+          member.email,
+          member.phone,
+          getGroupNames(member),
+          getRoleNames(member),
+        ]
+          .join(" ")
+          .toLowerCase();
+
+        return text.includes(query);
+      })
+      .sort((a, b) =>
+        a.fullName.localeCompare(b.fullName)
+      );
+  }, [
+    members,
+    search,
+    communityGroups,
+    roles,
+    appointments,
+  ]);
+
+  const selectedMember = members.find(
+    (member) => member.id === selectedId
+  );
+
+  // ========================================
+  // UPDATE LOCAL REACT STATE
+  // ========================================
+
+  function updateMembers(updated) {
+    setMembers(updated);
+
+    onMembersChanged?.(updated, community.id);
+
+    window.dispatchEvent(
+      new Event("empleader-members-changed")
+    );
+  }
+
+  // ========================================
+  // ADD MEMBER
+  // ========================================
+
+  function startAdd() {
+    setEditingId(null);
+    setForm(emptyForm());
+    setError("");
+    setShowForm(true);
+  }
+
+  // ========================================
+  // EDIT MEMBER
+  // ========================================
+
+  function startEdit(member) {
+    setEditingId(member.id);
+
+    setForm({
+      fullName: member.fullName || "",
+      email: member.email || "",
+      phone: member.phone || "",
+      dateOfBirth: member.dateOfBirth || "",
+      dateJoined: member.dateJoined || today(),
+    });
+
+    setError("");
+    setShowForm(true);
+  }
+
+  // ========================================
+  // SAVE MEMBER TO SUPABASE
+  // ========================================
+
+  async function saveMember(event) {
+    event.preventDefault();
+
+    if (saving) return;
+
+    const fullName = form.fullName.trim();
+
+    if (!fullName) {
+      setError("Please enter the member's full name.");
+      return;
+    }
+
+    if (!workspaceId) {
+      setError("No workspace selected.");
+      return;
+    }
+
+    if (form.dateOfBirth && form.dateOfBirth > today()) {
+      setError("Date of birth cannot be in the future.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+
+    const values = {
+      full_name: fullName,
+      email: form.email.trim() || null,
+      phone: form.phone.trim() || null,
+      date_of_birth: form.dateOfBirth || null,
+      date_joined: form.dateJoined || null,
+    };
+
+    try {
+      if (editingId) {
+        // UPDATE EXISTING MEMBER
+
+        const { data, error: updateError } = await supabase
+          .from("members")
+          .update(values)
+          .eq("id", editingId)
+          .eq("community_id", community.id)
+          .eq("workspace_id", workspaceId)
+          .select(
+            "id, community_id, full_name, email, phone, date_of_birth, date_joined"
+          )
+          .single();
+
+        if (updateError) throw updateError;
+
+        const updatedMember = mapMember(data);
+
+        updateMembers(
+          members.map((member) =>
+            member.id === editingId
+              ? updatedMember
+              : member
+          )
+        );
+      } else {
+        // CREATE NEW MEMBER
+
+        const { data, error: insertError } = await supabase
+          .from("members")
+          .insert({
+            ...values,
+            community_id: community.id,
+            workspace_id: workspaceId,
+          })
+          .select(
+            "id, community_id, full_name, email, phone, date_of_birth, date_joined"
+          )
+          .single();
+
+        if (insertError) throw insertError;
+
+        const newMember = mapMember(data);
+
+        updateMembers([...members, newMember]);
+
+        setSelectedId(newMember.id);
+      }
+
+      setShowForm(false);
+      setEditingId(null);
+    } catch (err) {
+      console.error("Member save error:", err);
+
+      setError(
+        err.message || "Unable to save member to Supabase."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // ========================================
+  // DELETE MEMBER FROM SUPABASE
+  // ========================================
+
+  async function deleteMember(member) {
+    if (saving) return;
+
+    const confirmed = window.confirm(
+      `Are you sure you want to remove ${member.fullName} from ${community.name}? This will also remove their linked database group memberships and leadership appointments.`
+    );
+
+    if (!confirmed) return;
+
+    setSaving(true);
+    setError("");
+
+    try {
+      const { data, error: deleteError } = await supabase
+        .from("members")
+        .delete()
+        .eq("id", member.id)
+        .eq("community_id", community.id)
+        .eq("workspace_id", workspaceId)
+        .select("id");
+
+      if (deleteError) throw deleteError;
+
+      if (!data?.length) {
+        throw new Error(
+          "Member was not deleted. Please check your permissions."
+        );
+      }
+
+      updateMembers(
+        members.filter((item) => item.id !== member.id)
+      );
+
+      setSelectedId(null);
+    } catch (err) {
+      setError(err.message || "Unable to delete member.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // ========================================
+  // FORM FIELDS
+  // ========================================
+
+  const fields = [
+    ["Full name", "fullName", "text", true],
+    ["Email address", "email", "email", false],
+    ["Phone number", "phone", "tel", false],
+    ["Date of birth", "dateOfBirth", "date", false],
+    ["Date joined", "dateJoined", "date", true],
+  ];
+
+  // ========================================
+  // COMPONENT STYLES
+  // ========================================
+
+  const styles = {
+    container: {
+      width: "100%",
+      minWidth: 0,
+      color: "#1d1d1f",
+      fontFamily: "inherit",
+    },
+
+    header: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      flexWrap: "wrap",
+      gap: 16,
+      marginBottom: 20,
+    },
+
+    title: {
+      margin: "0 0 6px",
+      fontSize: 21,
+      fontWeight: 650,
+    },
+
+    subtitle: {
+      color: "#86868b",
+      fontSize: 13,
+    },
+
+    primaryButton: {
+      background: "#007aff",
+      color: "#ffffff",
+      border: "none",
+      borderRadius: 11,
+      padding: "12px 17px",
+      fontSize: 13,
+      fontWeight: 600,
+      cursor: "pointer",
+    },
+
+    secondaryButton: {
+      background: "#f2f2f7",
+      color: "#1d1d1f",
+      border: "none",
+      borderRadius: 11,
+      padding: "12px 17px",
+      fontSize: 13,
+      fontWeight: 600,
+      cursor: "pointer",
+    },
+
+    dangerButton: {
+      background: "#fff0ef",
+      color: "#d92d20",
+      border: "none",
+      borderRadius: 11,
+      padding: "12px 17px",
+      fontSize: 13,
+      fontWeight: 600,
+      cursor: "pointer",
+    },
+
+    search: {
+      width: "100%",
+      boxSizing: "border-box",
+      padding: "13px 15px",
+      border: "1px solid #e5e5ea",
+      borderRadius: 12,
+      background: "#f9f9fb",
+      fontSize: 14,
+      marginBottom: 18,
+      outline: "none",
+    },
+
+    columns: {
+      display: "grid",
+      gridTemplateColumns: memberColumns,
+      gap: 12,
+      padding: "0 12px 10px",
+      color: "#86868b",
+      fontSize: 11,
+      fontWeight: 700,
+      textTransform: "uppercase",
+    },
+
+    list: {
+      border: "1px solid #e5e5ea",
+      borderRadius: 15,
+      overflow: "hidden",
+    },
+
+    row: {
+      display: "grid",
+      gridTemplateColumns: memberColumns,
+      alignItems: "center",
+      gap: 12,
+      width: "100%",
+      padding: 14,
+      background: "#ffffff",
+      border: "none",
+      borderBottom: "1px solid #f0f0f2",
+      textAlign: "left",
+      cursor: "pointer",
+      fontFamily: "inherit",
+    },
+
+    person: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      minWidth: 0,
+    },
+
+    avatar: {
+      width: 40,
+      height: 40,
+      flexShrink: 0,
+      borderRadius: 12,
+      display: "grid",
+      placeItems: "center",
+      background: "#e8f1ff",
+      color: "#007aff",
+      fontSize: 13,
+      fontWeight: 700,
+    },
+
+    muted: {
+      fontSize: 13,
+      color: "#6e6e73",
+      overflowWrap: "anywhere",
+    },
+
+    overlay: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 10000,
+      background: "rgba(15, 23, 42, 0.4)",
+      backdropFilter: "blur(9px)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 18,
+    },
+
+    dialog: {
+      width: "100%",
+      maxWidth: 510,
+      maxHeight: "90vh",
+      overflowY: "auto",
+      boxSizing: "border-box",
+      background: "#ffffff",
+      borderRadius: 23,
+      padding: 27,
+      boxShadow: "0 24px 80px rgba(0,0,0,.16)",
+    },
+
+    dialogHeader: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+      marginBottom: 22,
+    },
+
+    closeButton: {
+      width: 34,
+      height: 34,
+      border: "none",
+      borderRadius: "50%",
+      background: "#f2f2f7",
+      cursor: "pointer",
+      fontSize: 20,
+    },
+
+    form: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+      gap: 14,
+    },
+
+    field: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 7,
+    },
+
+    input: {
+      width: "100%",
+      boxSizing: "border-box",
+      border: "1px solid #e5e5ea",
+      borderRadius: 11,
+      padding: 12,
+      background: "#f9f9fb",
+      fontSize: 14,
+    },
+
+    actions: {
+      display: "flex",
+      justifyContent: "flex-end",
+      flexWrap: "wrap",
+      gap: 10,
+      marginTop: 24,
+    },
+
+    detail: {
+      padding: 14,
+      border: "1px solid #eeeef1",
+      borderRadius: 12,
+      minWidth: 0,
+    },
+
+    error: {
+      color: "#d92d20",
+      background: "#fff1f0",
+      padding: 12,
+      borderRadius: 10,
+      marginBottom: 14,
+      fontSize: 13,
+    },
+  };
+
+  // ========================================
+  // RENDER
+  // ========================================
+
+  return (
+    <div style={styles.container}>
+      {/* HEADER */}
+
+      <div style={styles.header}>
+        <div>
+          <h2 style={styles.title}>Members</h2>
+
+          <div style={styles.subtitle}>
+            {members.length}{" "}
+            {members.length === 1 ? "member" : "members"} in{" "}
+            {community.name}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          style={styles.primaryButton}
+          onClick={startAdd}
+          disabled={loading || saving || !workspaceId}
+        >
+          + Add member
+        </button>
+      </div>
+
+      {/* ERRORS */}
+
+      {error && !showForm && (
+        <div style={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+
+      {/* SEARCH */}
+
+      <input
+        type="search"
+        aria-label="Search members"
+        placeholder="Search by name, group, role, email or phone..."
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        style={styles.search}
+      />
+
+      {/* TABLE HEADERS */}
+
+      <div style={styles.columns}>
+        <span>Name</span>
+        <span>Group</span>
+        <span>Assigned role</span>
+        <span />
+      </div>
+
+      {/* MEMBER LIST */}
+
+      <div style={styles.list}>
+        {loading ? (
+          <div style={{ padding: 35, textAlign: "center" }}>
+            Loading members...
+          </div>
+        ) : visibleMembers.length === 0 ? (
+          <div
+            style={{
+              padding: 35,
+              textAlign: "center",
+              color: "#86868b",
+            }}
+          >
+            {search
+              ? "No members match your search."
+              : "No members yet. Add your first member."}
+          </div>
+        ) : (
+          visibleMembers.map((member) => (
+            <button
+              key={member.id}
+              type="button"
+              style={styles.row}
+              onClick={() => setSelectedId(member.id)}
+            >
+              <span style={styles.person}>
+                <span style={styles.avatar}>
+                  {initials(member.fullName)}
+                </span>
+
+                <strong
+                  style={{
+                    fontSize: 14,
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {member.fullName}
+                </strong>
+              </span>
+
+              <span style={styles.muted}>
+                {getGroupNames(member)}
+              </span>
+
+              <span style={styles.muted}>
+                {getRoleNames(member)}
+              </span>
+
+              <span
+                style={{
+                  fontSize: 22,
+                  color: "#86868b",
+                }}
+              >
+                ›
+              </span>
+            </button>
+          ))
+        )}
+      </div>
+
+      {/* MEMBER PROFILE */}
+
+      {selectedMember && !showForm && (
+        <div
+          style={styles.overlay}
+          onClick={() => setSelectedId(null)}
+        >
+          <div
+            style={styles.dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Member profile"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div style={styles.dialogHeader}>
+              <h2 style={styles.title}>Member profile</h2>
+
+              <button
+                type="button"
+                style={styles.closeButton}
+                onClick={() => setSelectedId(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                marginBottom: 24,
+              }}
+            >
+              <span
+                style={{
+                  ...styles.avatar,
+                  width: 54,
+                  height: 54,
+                  fontSize: 17,
+                }}
+              >
+                {initials(selectedMember.fullName)}
+              </span>
+
+              <div>
+                <strong>{selectedMember.fullName}</strong>
+
+                <div style={styles.subtitle}>
+                  {getGroupNames(selectedMember)}
+                  {" · "}
+                  {getRoleNames(selectedMember)}
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns:
+                  "repeat(auto-fit, minmax(180px, 1fr))",
+                gap: 12,
+              }}
+            >
+              {[
+                ["Full name", selectedMember.fullName],
+                ["Community", community.name],
+                ["Groups", getGroupNames(selectedMember)],
+                ["Leadership roles", getRoleNames(selectedMember)],
+                [
+                  "Email address",
+                  selectedMember.email || "Not provided",
+                ],
+                [
+                  "Phone number",
+                  selectedMember.phone || "Not provided",
+                ],
+                [
+                  "Date of birth",
+                  formatDate(selectedMember.dateOfBirth),
+                ],
+                [
+                  "Date joined",
+                  formatDate(selectedMember.dateJoined),
+                ],
+              ].map(([label, value]) => (
+                <div key={label} style={styles.detail}>
+                  <div
+                    style={{
+                      ...styles.subtitle,
+                      marginBottom: 7,
+                    }}
+                  >
+                    {label}
+                  </div>
+
+                  <strong
+                    style={{
+                      fontSize: 13,
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {value}
+                  </strong>
+                </div>
+              ))}
+            </div>
+
+            <div style={styles.actions}>
+              <button
+                type="button"
+                style={styles.dangerButton}
+                onClick={() => deleteMember(selectedMember)}
+                disabled={saving}
+              >
+                {saving ? "Removing..." : "Remove"}
+              </button>
+
+              <button
+                type="button"
+                style={styles.primaryButton}
+                onClick={() => startEdit(selectedMember)}
+                disabled={saving}
+              >
+                Edit member
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ADD / EDIT MEMBER MODAL */}
+
+      {showForm && (
+        <div
+          style={styles.overlay}
+          onClick={() => {
+            if (!saving) setShowForm(false);
+          }}
+        >
+          <div
+            style={styles.dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingId ? "Edit member" : "Add member"}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div style={styles.dialogHeader}>
+              <div>
+                <h2 style={styles.title}>
+                  {editingId ? "Edit member" : "Add member"}
+                </h2>
+
+                <div style={styles.subtitle}>
+                  {community.name}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                style={styles.closeButton}
+                onClick={() => setShowForm(false)}
+                disabled={saving}
+              >
+                ×
+              </button>
+            </div>
+
+            {error && (
+              <div style={styles.error} role="alert">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={saveMember}>
+              <div style={styles.form}>
+                {fields.map(([label, key, type, required]) => (
+                  <div key={key} style={styles.field}>
+                    <label
+                      htmlFor={`member-${key}`}
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {label}
+                      {required ? " *" : ""}
+                    </label>
+
+                    <input
+                      id={`member-${key}`}
+                      type={type}
+                      required={required}
+                      value={form[key]}
+                      style={styles.input}
+                      max={
+                        key === "dateOfBirth"
+                          ? today()
+                          : undefined
+                      }
+                      onChange={(event) =>
+                        setForm((previous) => ({
+                          ...previous,
+                          [key]: event.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div style={styles.actions}>
+                <button
+                  type="button"
+                  style={styles.secondaryButton}
+                  onClick={() => setShowForm(false)}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  style={styles.primaryButton}
+                  disabled={saving}
+                >
+                  {saving
+                    ? "Saving..."
+                    : editingId
+                    ? "Save changes"
+                    : "Add member"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
