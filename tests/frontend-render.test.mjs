@@ -169,6 +169,11 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     const sharedLoading = renderToStaticMarkup(React.createElement(SharedChannel,{communityId:community.id,communityName:community.name,channelName:community.name}));
     assert.match(sharedLoading,/Loading shared messages/);
     assert.ok(!sharedLoading.includes("Post to channel"));
+    const { default: GroupAdminSettings } = await server.ssrLoadModule("/src/features/platform/GroupAdminSettings.jsx");
+    const groupAdminControls = renderToStaticMarkup(React.createElement(GroupAdminSettings,{group:{id:"g",name:"Test group"}}));
+    assert.match(groupAdminControls,/Group administrators/);
+    assert.match(groupAdminControls,/post and reply in Test group only/);
+    assert.match(groupAdminControls,/cannot manage other groups or community settings/);
     const screenCases = [
       [
         "/src/features/platform/PlatformShell.jsx",

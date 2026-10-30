@@ -1,3 +1,4 @@
+import GroupAdminSettings from "./features/platform/GroupAdminSettings";
 import { call } from "./features/messaging/api";
 import { readAll } from "./data/readAll.mjs";
 import { useAccess } from "./features/access/accessContext";
@@ -537,6 +538,7 @@ export default function GroupManager({ community, workspace }) {
                   </button>
                 </form>
               )}
+              {canManage && <GroupAdminSettings key={`${selectedGroup.id}-${groupMemberships(selectedGroup.id).map((m) => m.id).join(",")}`} group={selectedGroup} />}
               <h3>Assign members and leaders</h3>
 
               <input

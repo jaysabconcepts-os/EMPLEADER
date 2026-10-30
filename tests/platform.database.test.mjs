@@ -913,6 +913,91 @@ test("community upgrade: migrations, scoped authority, invitations, inboxes, eve
       await login(owner);await rpc("em_update_community",[sharedCommunity,"Shared community","",false]);
       await login(earlyReader);await assert.rejects(rpc("em_shared_thread",[sharedCommunity,null,null,null]),/Not authorized/);
     });
+    await db.exec("reset role");
+    await db.exec(fs.readFileSync(new URL("../supabase/review/080_group_administrators.sql", import.meta.url),"utf8"));
+    await login(owner);
+    const groupAdminCommunity = await rpc("em_create_community",["Group admin community","",true]);
+    const groupAdminToken = (await rpc("em_registration_link",[groupAdminCommunity,"rotate"])).token;
+    const groupAdminUser = randomUUID();
+    await db.exec("reset role");
+    await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,'group-admin@example.test',now())",[groupAdminUser]);
+    const groupAdminWorkspace = await scalar("select workspace_id from public.communities where id=$1",[groupAdminCommunity]);
+    const groupA = (await db.query("insert into public.groups(workspace_id,community_id,name) values($1,$2,'Group A') returning id",[groupAdminWorkspace,groupAdminCommunity])).rows[0].id;
+    const groupB = (await db.query("insert into public.groups(workspace_id,community_id,name) values($1,$2,'Group B') returning id",[groupAdminWorkspace,groupAdminCommunity])).rows[0].id;
+    await login(groupAdminUser);await rpc("em_register_member",[groupAdminToken,"Group administrator"]);
+    await db.exec("reset role");
+    const groupAdminMember=await scalar("select member_id from public.em_member_access where user_id=$1",[groupAdminUser]);
+    await db.query("insert into public.group_members(workspace_id,group_id,member_id,is_leader) values($1,$2,$3,true),($1,$4,$3,true)",[groupAdminWorkspace,groupA,groupAdminMember,groupB]);
+    let groupAdminRoot;
+    await t.test("legacy group-leader labels do not silently grant group administrator powers",async()=>{
+      await login(groupAdminUser);
+      const channels=await rpc("em_shared_channels",[groupAdminCommunity]);
+      assert.ok(channels.groups.every((group)=>!group.can_post && !group.can_reply));
+      await assert.rejects(rpc("em_shared_post",[groupAdminCommunity,groupA,"","No role yet",null]),/Not authorized/);
+      await login(owner);
+      assert.ok((await rpc("em_group_admins",[groupA])).some((member)=>member.member_id===groupAdminMember && member.can_assign && !member.assigned));
+    });
+    await t.test("assigned group administrators can post and reply only in their assigned group",async()=>{
+      await login(owner);await rpc("em_set_group_admin",[groupA,groupAdminMember,true]);
+      await login(groupAdminUser);
+      const channels=await rpc("em_shared_channels",[groupAdminCommunity]);
+      assert.equal(channels.groups.find((group)=>group.id===groupA).can_post,true);
+      assert.equal(channels.groups.find((group)=>group.id===groupA).can_reply,true);
+      assert.equal(channels.groups.find((group)=>group.id===groupA).group_admin,true);
+      assert.equal(channels.groups.find((group)=>group.id===groupB).can_post,false);
+      assert.equal(channels.community.can_post,false);
+      assert.equal(channels.community.can_reply,false);
+      groupAdminRoot=await rpc("em_shared_post",[groupAdminCommunity,groupA,"Group admin update","Hello group A",null]);
+      await rpc("em_shared_post",[groupAdminCommunity,groupA,"","Group admin reply",groupAdminRoot]);
+      assert.equal((await rpc("em_shared_thread",[groupAdminCommunity,groupA,null,null])).can_post,true);
+      await assert.rejects(rpc("em_shared_post",[groupAdminCommunity,groupB,"","Not my group",null]),/Not authorized/);
+      await assert.rejects(rpc("em_shared_post",[groupAdminCommunity,null,"","Not a community admin",null]),/Not authorized/);
+      await assert.rejects(rpc("em_shared_post",[registrationCommunity,null,"","Not another community",null]),/Not authorized/);
+    });
+    await t.test("group administrators cannot promote themselves or manage community settings",async()=>{
+      await login(groupAdminUser);
+      await assert.rejects(rpc("em_set_group_admin",[groupB,groupAdminMember,true]),/Not authorized/);
+      await assert.rejects(rpc("em_group_admins",[groupA]),/Not authorized/);
+      await assert.rejects(rpc("em_update_community",[groupAdminCommunity,"Unauthorized","",true]),/Not authorized/);
+      assert.equal(await rpc("em_is_workspace_admin",[groupAdminWorkspace]),false);
+      await assert.rejects(db.query("select * from public.em_group_administrators"),/permission denied/);
+    });
+    await t.test("group administrator revocation removes posting and reply authority without deleting history",async()=>{
+      await login(owner);await rpc("em_set_group_admin",[groupA,groupAdminMember,false]);
+      await login(groupAdminUser);
+      const thread=await rpc("em_shared_thread",[groupAdminCommunity,groupA,null,null]);
+      assert.equal(thread.can_post,false);assert.equal(thread.can_reply,false);
+      assert.ok(thread.items.some((item)=>item.id===groupAdminRoot));
+      await assert.rejects(rpc("em_shared_post",[groupAdminCommunity,groupA,"","Revoked reply",groupAdminRoot]),/Not authorized/);
+    });
+    await t.test("group removal revokes administrator assignment permanently even if membership is re-added",async()=>{
+      await login(owner);await rpc("em_set_group_admin",[groupA,groupAdminMember,true]);
+      await db.exec("reset role");await db.query("delete from public.group_members where group_id=$1 and member_id=$2",[groupA,groupAdminMember]);
+      assert.equal(await scalar("select count(*) from public.em_group_administrators"),0);
+      await db.query("insert into public.group_members(workspace_id,group_id,member_id) values($1,$2,$3)",[groupAdminWorkspace,groupA,groupAdminMember]);
+      await login(groupAdminUser);assert.equal((await rpc("em_shared_thread",[groupAdminCommunity,groupA,null,null])).can_post,false);
+    });
+    await t.test("group roles still respect portal disabling, message restrictions, and revoked member access",async()=>{
+      await login(owner);await rpc("em_set_group_admin",[groupA,groupAdminMember,true]);
+      await rpc("em_update_community",[groupAdminCommunity,"Group admin community","",false]);
+      await login(groupAdminUser);await assert.rejects(rpc("em_shared_thread",[groupAdminCommunity,groupA,null,null]),/Not authorized/);
+      await login(owner);await rpc("em_update_community",[groupAdminCommunity,"Group admin community","",true]);
+      await rpc("em_change_member_access",[groupAdminMember,"permissions",{view_info:true,view_announcements:false}]);
+      await login(groupAdminUser);await assert.rejects(rpc("em_shared_post",[groupAdminCommunity,groupA,"","Blocked by message access",null]),/Not authorized/);
+      await login(owner);await rpc("em_change_member_access",[groupAdminMember,"permissions",{view_info:true,view_announcements:true}]);
+      await rpc("em_change_member_access",[groupAdminMember,"revoke",{}]);
+      await login(groupAdminUser);await assert.rejects(rpc("em_shared_post",[groupAdminCommunity,groupA,"","Revoked member",null]),/Not authorized/);
+    });
+    await t.test("group admin assignment rejects unverified accounts and members outside the group",async()=>{
+      const unverifiedGroupUser=randomUUID();
+      await db.exec("reset role");await db.query("insert into auth.users(id,email) values($1,'unverified-group@example.test')",[unverifiedGroupUser]);
+      const unverifiedGroupMember=(await db.query("insert into public.members(workspace_id,community_id,full_name) values($1,$2,'Unverified group member') returning id",[groupAdminWorkspace,groupAdminCommunity])).rows[0].id;
+      await db.query("insert into public.em_member_access(member_id,workspace_id,community_id,user_id,status,view_announcements) values($1,$2,$3,$4,'granted',true)",[unverifiedGroupMember,groupAdminWorkspace,groupAdminCommunity,unverifiedGroupUser]);
+      await db.query("insert into public.group_members(workspace_id,group_id,member_id) values($1,$2,$3)",[groupAdminWorkspace,groupA,unverifiedGroupMember]);
+      await login(owner);await assert.rejects(rpc("em_set_group_admin",[groupA,unverifiedGroupMember,true]),/verified linked account/);
+      await assert.rejects(rpc("em_set_group_admin",[groupA,m,true]),/current member/);
+      await db.exec("reset role;set role anon");await assert.rejects(rpc("em_set_group_admin",[groupA,groupAdminMember,true]),/permission denied/);
+    });
     await login(owner);
     assert.equal(
       await scalar("select count(*) from public.members where id=$1", [m]),
