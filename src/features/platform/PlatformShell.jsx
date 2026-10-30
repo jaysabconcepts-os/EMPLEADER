@@ -15,6 +15,9 @@ const Activities = lazy(() => import("./Activities"));
 const CommunityMessages = lazy(() => import("./CommunityMessages"));
 const CommunitySettings = lazy(() => import("./CommunitySettings"));
 import CommunityDashboard from "./CommunityDashboard";
+import MemberDashboard from "./MemberDashboard";
+import { useMemberHome } from "./useMemberHome";
+import { memberNavigation } from "./memberHome.mjs";
 import MemberImport from "./MemberImport";
 import {
   MAIN_NAVIGATION,
@@ -47,7 +50,10 @@ export default function PlatformShell({ user, onSignOut }) {
   useEffect(() => {
     let active = true;
     async function load() {
-      const { data, error } = await supabase.rpc("em_account_context");
+      const [{ data, error }, identity] = await Promise.all([
+        supabase.rpc("em_account_context"),
+        supabase.rpc("em_has_member_identity"),
+      ]);
       if (!active) return;
       if (error) {
         setContext(null);
@@ -61,7 +67,7 @@ export default function PlatformShell({ user, onSignOut }) {
         setError("Community platform APIs are not available.");
         return;
       }
-      setContext(data);
+      setContext({ ...data, hasMemberIdentity: identity.error ? true : Boolean(identity.data) });
       setError("");
       setMissing(false);
       setSelected((id) =>
@@ -103,6 +109,17 @@ export default function PlatformShell({ user, onSignOut }) {
   const community = communities.find((c) => c.id === selected);
   const access = useMemo(() => platformAccess(community), [community]);
   const manager = isManager(community?.role);
+  const memberView = community ? !manager : !communities.some((c) => isManager(c.role)) && context?.hasMemberIdentity !== false;
+  const memberCommunities = useMemo(() => {
+    const all = context?.communities || [];
+    return memberView ? all.filter((c) => !isManager(c.role) && (!selected || c.id === selected)) : [];
+  }, [context, selected, memberView]);
+  const memberHome = useMemberHome(memberCommunities);
+  const hasMessages = Boolean(memberHome.data?.messages.length);
+  const hasActivities = Boolean(memberHome.data?.events.length || memberHome.data?.polls.length);
+  const navigation = memberView ? memberNavigation(memberHome.data) : MAIN_NAVIGATION;
+  const canCreateCommunity = !memberView;
+
   const compatibility = community
     ? { id: community.workspace_id, name: community.name }
     : null;
@@ -178,18 +195,13 @@ export default function PlatformShell({ user, onSignOut }) {
     );
   const tabs = manager
     ? COMMUNITY_TABS
-    : ["Overview", "Messages", "Activities"];
+    : ["Overview", ...(hasMessages ? ["Messages"] : []), ...(hasActivities ? ["Activities"] : [])];
+  const dashboard = memberView
+    ? <MemberDashboard profile={context.profile} home={memberHome} selected={community} onOpen={open} onProfileSaved={refresh} />
+    : <CommunityDashboard profile={context.profile} communities={communities.filter((c) => isManager(c.role))} selected={community} onOpen={open} onProfileSaved={refresh} />;
   let content;
-  if (page === "Dashboard")
-    content = (
-      <CommunityDashboard
-        profile={context.profile}
-        communities={communities}
-        selected={community}
-        onOpen={open}
-        onProfileSaved={refresh}
-      />
-    );
+  if (page === "Dashboard" || memberView && ((page === "Messages" && !hasMessages) || (page === "Activities" && !hasActivities)))
+    content = dashboard;
   else if (page === "Communities" && !community)
     content = (
       <section>
@@ -197,11 +209,11 @@ export default function PlatformShell({ user, onSignOut }) {
           <div>
             <div className="eyebrow">YOUR COMMUNITIES</div>
             <h1>All Communities</h1>
-            <p>Choose a community to manage or participate.</p>
+            <p>{memberView ? "Choose your community to see your updates." : "Choose a community to manage or participate."}</p>
           </div>
-          <button className="primary-button" onClick={() => setModal(true)}>
+          {canCreateCommunity && <button className="primary-button" onClick={() => setModal(true)}>
             ＋ Create community
-          </button>
+          </button>}
         </div>
         <label className="community-search">
           <span>Find your community</span>
@@ -219,11 +231,11 @@ export default function PlatformShell({ user, onSignOut }) {
               <h2>{c.name}</h2>
               <p>{c.description}</p>
               <span className="access-badge">{c.role}</span>
-              <small>
+              {!memberView && <small>
                 {c.member_portal_enabled
                   ? "Member portal enabled"
                   : "Managed records only"}
-              </small>
+              </small>}
             </button>
           ))}
         </div>
@@ -238,8 +250,7 @@ export default function PlatformShell({ user, onSignOut }) {
           <div className="platform-card">
             <h2>Your community starts here</h2>
             <p>
-              Create your first community, or accept an invitation from its
-              owner.
+              {memberView ? "Your community access will appear here when your leader grants permissions." : "Create your first community, or accept an invitation from its owner."}
             </p>
           </div>
         )}
@@ -254,7 +265,8 @@ export default function PlatformShell({ user, onSignOut }) {
       </section>
     );
   else {
-    const view = page === "Communities" ? tab : page;
+    const requestedView = page === "Communities" ? tab : page;
+    const view = memberView && !tabs.includes(requestedView) ? "Overview" : requestedView;
     content = (
       <>
         <header className="selected-community">
@@ -277,7 +289,7 @@ export default function PlatformShell({ user, onSignOut }) {
             {tabs.map((item) => (
               <button
                 key={item}
-                aria-current={tab === item ? "page" : undefined}
+                aria-current={view === item ? "page" : undefined}
                 onClick={() => setTab(item)}
               >
                 {item}
@@ -286,15 +298,7 @@ export default function PlatformShell({ user, onSignOut }) {
           </nav>
         )}
         <div key={`${community.id}-${view}`}>
-          {view === "Overview" && (
-            <CommunityDashboard
-              profile={context.profile}
-              communities={communities}
-              selected={community}
-              onOpen={open}
-              onProfileSaved={refresh}
-            />
-          )}
+          {view === "Overview" && dashboard}
           {view === "Members" && manager && (
             <>
               <MemberImport
@@ -344,9 +348,9 @@ export default function PlatformShell({ user, onSignOut }) {
             </button>
           </div>
           <div className="sidebar-content">
-            <div className="nav-section-label">YOUR COMMUNITY</div>
+            <div className="nav-section-label">{memberView ? "MY COMMUNITY" : "YOUR COMMUNITY"}</div>
             <nav className="sidebar-nav" aria-label="Main navigation">
-              {MAIN_NAVIGATION.map((item) => (
+              {navigation.map((item) => (
                 <button
                   className={`nav-item ${page === item ? "active" : ""}`}
                   key={item}
@@ -399,9 +403,9 @@ export default function PlatformShell({ user, onSignOut }) {
                   ))}
                 </select>
               </label>
-              <button onClick={() => setModal(true)} className="primary-button">
+              {canCreateCommunity && <button onClick={() => setModal(true)} className="primary-button">
                 ＋ Create community
-              </button>
+              </button>}
               <button onClick={signOut}>Sign out</button>
             </div>
           </header>
@@ -419,7 +423,7 @@ export default function PlatformShell({ user, onSignOut }) {
           </main>
         </div>
         <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-          {MAIN_NAVIGATION.map((item) => (
+          {navigation.map((item) => (
             <button
               key={item}
               className={`nav-item ${page === item ? "active" : ""}`}

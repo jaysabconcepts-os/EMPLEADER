@@ -4,6 +4,7 @@ import { supabase } from "../../supabase";
 import { requestInvitationEmail } from "./invitationEmail.mjs";
 import { CommunityAccessSettings } from "../access/MemberAccess";
 import { useReload } from "./hooks";
+import RegistrationLink from "./RegistrationLink";
 export default function CommunitySettings({ community, user, onSaved }) {
   const [name, setName] = useState(community.name),
     [description, setDescription] = useState(community.description || ""),
@@ -137,6 +138,7 @@ export default function CommunitySettings({ community, user, onSaved }) {
           }}
         />
       </div>
+      <RegistrationLink community={community} />
       <section className="platform-card">
         <h2>Members &amp; Administrators</h2>
         <p>

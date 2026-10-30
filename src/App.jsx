@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import Auth from "./Auth";
+import { authRedirect } from "./features/access/authRedirect.mjs";
 import { supabase } from "./supabase";
 import { observeSession } from "./features/access/observeSession.mjs";
 import PasswordRecovery from "./features/access/PasswordRecovery";
 import Invitation from "./features/access/Invitation";
+import RegistrationPortal from "./features/platform/RegistrationPortal";
 import PlatformShell from "./features/platform/PlatformShell";
 import "./Auth.css";
 import "./App.css";
@@ -13,7 +15,7 @@ import "./features/platform/Platform.css";
 function invitation() {
   const hash = new URLSearchParams(window.location.hash.slice(1)),
     query = new URLSearchParams(window.location.search);
-  for (const kind of ["admin_invite", "invite"]) {
+  for (const kind of ["admin_invite", "invite", "join"]) {
     const token = hash.get(kind) || query.get(kind);
     if (token && /^[a-f0-9]{64}$/.test(token)) return { kind, token };
   }
@@ -73,6 +75,8 @@ export default function App() {
         Loading EMPLEADER…
       </div>
     );
+  if (invite?.kind === "join" && !recovery)
+    return <RegistrationPortal key={`${invite.token}-${session?.user.id || "guest"}`} token={invite.token} user={session?.user} onSignOut={signOut} onComplete={() => { setInvite(null); setRevision((v) => v + 1); }} />;
   if (!session)
     return (
       <>
@@ -92,7 +96,7 @@ export default function App() {
         onSignOut={signOut}
         onComplete={() => {
           setRecovery(false);
-          window.history.replaceState(null, "", window.location.pathname);
+          window.history.replaceState(null, "", authRedirect(window.location.origin, window.location.pathname, { kind: invite?.kind, token: invite?.token }));
         }}
       />
     );

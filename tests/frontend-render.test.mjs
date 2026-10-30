@@ -29,6 +29,15 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     const { capabilities } = await server.ssrLoadModule(
       "/src/features/access/capabilities.mjs",
     );
+    const { default: Auth } = await server.ssrLoadModule("/src/Auth.jsx");
+    const registrationForm = renderToStaticMarkup(React.createElement(Auth, { initialMode: "register", collectName: true, invitationKind: "join", invitationToken: "a".repeat(64) }));
+    assert.match(registrationForm, /Create your account/);
+    assert.match(registrationForm, /aria-label="Full name"/);
+    assert.match(registrationForm, /autoComplete="new-password"/i);
+    const { default: RegistrationLink } = await server.ssrLoadModule("/src/features/platform/RegistrationLink.jsx");
+    const linkControls = renderToStaticMarkup(React.createElement(RegistrationLink, { community: { id: "community-a", name: "Test community" } }));
+    assert.match(linkControls, /Community registration portal/);
+    assert.match(linkControls, /all content permissions off/);
     const workspace = { id: "workspace-a", created_by: "owner" };
     const community = { id: "community-a", name: "Test community" };
     const render = (Component, userId, props = {}) =>
@@ -87,6 +96,17 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     assert.match(html, /id="new-password"/);
     assert.match(html, /id="confirm-password"/);
     assert.match(html, /autoComplete="new-password"/);
+    const { default: MemberDashboard } = await server.ssrLoadModule("/src/features/platform/MemberDashboard.jsx");
+    const memberProps = { profile: { name: "Member", email: "member@example.test" }, onOpen: () => {} };
+    const emptyHome = renderToStaticMarkup(React.createElement(MemberDashboard, { ...memberProps, home: { data: { messages: [], events: [], polls: [], error: "" }, reload: () => {} } }));
+    assert.match(emptyHome, /Your profile/);
+    assert.match(emptyHome, /Display name/);
+    assert.match(emptyHome, /all caught up/);
+    for (const absent of ["Upcoming events", "Messages for you", "Have your say", "Members", "Groups", "Refresh insights", "Recent activities"]) assert.ok(!emptyHome.includes(absent), absent);
+    const deliveredHome = renderToStaticMarkup(React.createElement(MemberDashboard, { ...memberProps, home: { data: { messages: [{ id: "one", preview: "Your personal update", community: { id: "c", name: "My community" } }], events: [], polls: [], error: "" }, reload: () => {} } }));
+    assert.match(deliveredHome, /Messages for you/);
+    assert.match(deliveredHome, /Your personal update/);
+    assert.ok(!deliveredHome.includes("Have your say"));
     const screenCases = [
       [
         "/src/features/platform/PlatformShell.jsx",

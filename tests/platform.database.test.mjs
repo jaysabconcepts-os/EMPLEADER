@@ -608,6 +608,80 @@ test("community upgrade: migrations, scoped authority, invitations, inboxes, eve
         assert.equal(await rpc("em_is_workspace_admin", [w]), false);
       },
     );
+    await db.exec("reset role");
+    await db.exec(fs.readFileSync(new URL("../supabase/review/030_community_registration.sql", import.meta.url), "utf8"));
+    await login(owner);
+    const registrationCommunity = await rpc("em_create_community", ["Registration community", "", true]);
+    let registrationToken, registrationMember;
+    await t.test("registration links expose only the community name and deny raw table access", async () => {
+      registrationToken = (await rpc("em_registration_link", [registrationCommunity, "rotate"])).token;
+      assert.match(registrationToken, /^[a-f0-9]{64}$/);
+      await db.exec("set role anon");
+      assert.deepEqual(await rpc("em_registration_preview", [registrationToken]), { name: "Registration community" });
+      await assert.rejects(rpc("em_register_member", [registrationToken, "Anonymous"]), /permission denied/);
+      await assert.rejects(db.query("select * from public.em_registration_links"), /permission denied/);
+      await login(outsider);
+      await assert.rejects(rpc("em_registration_link", [registrationCommunity, "rotate"]), /Not authorized/);
+    });
+    await t.test("verified registration is idempotent and grants no content permissions", async () => {
+      await login(outsider);
+      await rpc("em_register_member", [registrationToken, "Registered member"]);
+      await rpc("em_register_member", [registrationToken, "Changed name"]);
+      await db.exec("reset role");
+      const rows = (await db.query("select m.id,m.full_name,a.* from public.members m join public.em_member_access a on a.member_id=m.id where m.community_id=$1", [registrationCommunity])).rows;
+      assert.equal(rows.length, 1);
+      registrationMember = rows[0].id;
+      assert.equal(rows[0].full_name, "Registered member");
+      for (const key of ["view_info", "view_announcements", "view_activities", "can_reply"]) assert.equal(rows[0][key], false);
+      await login(outsider);
+      assert.equal((await rpc("em_account_context")).communities.some((c) => c.id === registrationCommunity), false);
+      await login(owner);
+      await rpc("em_change_member_access", [registrationMember, "permissions", { view_info: true }]);
+      await login(outsider);
+      await rpc("em_register_member", [registrationToken, "Repeat"]);
+      assert.equal((await rpc("em_account_context")).communities.some((c) => c.id === registrationCommunity), true);
+    });
+    await t.test("registration rejects unverified identities, revoked access and disabled or rotated links", async () => {
+      await login(owner);
+      await rpc("em_change_member_access", [registrationMember, "revoke", {}]);
+      await login(outsider);
+      await assert.rejects(rpc("em_register_member", [registrationToken, "Repeat"]), /restore your access/);
+      await db.exec("reset role");
+      const unverified = randomUUID();
+      await db.query("insert into auth.users(id,email) values($1,'unverified@example.test')", [unverified]);
+      await login(unverified);
+      await assert.rejects(rpc("em_register_member", [registrationToken, "Unverified"]), /Verify your email/);
+      await login(owner);
+      const replacement = (await rpc("em_registration_link", [registrationCommunity, "rotate"])).token;
+      assert.equal(await rpc("em_registration_preview", [registrationToken]), null);
+      await rpc("em_registration_link", [registrationCommunity, "disable"]);
+      assert.equal(await rpc("em_registration_preview", [replacement]), null);
+      await assert.rejects(rpc("em_register_member", [replacement, "Owner"]), /unavailable/);
+    });
+    await t.test("registration reuses an existing email record without inheriting default access", async () => {
+      await login(owner);
+      registrationToken = (await rpc("em_registration_link", [registrationCommunity, "rotate"])).token;
+      const verified = randomUUID();
+      await db.exec("reset role");
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,'existing@example.test',now())", [verified]);
+      const existing = (await db.query("insert into public.members(workspace_id,community_id,full_name,email) select workspace_id,id,'Existing record','existing@example.test' from public.communities where id=$1 returning id", [registrationCommunity])).rows[0].id;
+      await login(verified);
+      await rpc("em_register_member", [registrationToken, "New name"]);
+      await db.exec("reset role");
+      assert.equal(await scalar("select count(*) from public.members where community_id=$1 and email='existing@example.test'", [registrationCommunity]), 1);
+      assert.equal(await scalar("select view_info from public.em_member_access where member_id=$1", [existing]), false);
+      await db.query("update public.members set archived_at=now() where id=$1", [existing]);
+      await login(verified);
+      await assert.rejects(rpc("em_register_member", [registrationToken, "Archived"]), /restore your membership/);
+    });
+    await t.test("ambiguous email matches do not attach an account or insert another member", async () => {
+      await db.exec("reset role");
+      const duplicate = randomUUID();
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,'duplicate@example.test',now())", [duplicate]);
+      await db.query("insert into public.members(workspace_id,community_id,full_name,email) select workspace_id,id,n,'duplicate@example.test' from public.communities cross join unnest(array['One','Two']) n where id=$1", [registrationCommunity]);
+      await login(duplicate);
+      await assert.rejects(rpc("em_register_member", [registrationToken, "Duplicate"]), /More than one/);
+    });
     await login(owner);
     assert.equal(
       await scalar("select count(*) from public.members where id=$1", [m]),

@@ -185,7 +185,9 @@ export default function MemberAccess({ member, community }) {
       <div className="card-heading">
         <h3>Platform access</h3>
         <span className={`access-badge access-${record?.status || "none"}`}>
-          {record ? labels[record.status] : "Checking access…"}
+          {record?.status === "granted" && record.permissions && !Object.values(record.permissions).some(Boolean)
+            ? "Registered · awaiting permissions"
+            : record ? labels[record.status] : "Checking access…"}
         </span>
       </div>
       <p>
@@ -198,6 +200,9 @@ export default function MemberAccess({ member, community }) {
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
+      {record?.status === "granted" && record.permissions && !Object.values(record.permissions).some(Boolean) && (
+        <p>This account is linked, but community content is restricted. Select the permissions below and save to grant access. Community-wide settings also apply.</p>
+      )}
       {record?.expires_at && (
         <small>
           Invitation expires: {new Date(record.expires_at).toLocaleString()}

@@ -418,3 +418,21 @@
 @media (prefers-reduced-motion: reduce) {
   .community-platform *, .community-platform *::before { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+.registration-heading { max-width: 650px; margin: 0 auto; padding: 36px 24px 0; text-align: center; color: #214a3c; }
+.registration-heading h1 { margin: 10px 0; font-size: clamp(26px, 5vw, 38px); overflow-wrap: anywhere; }
+.registration-heading p { line-height: 1.65; color: #526b65; }
+.registration-heading + .auth-page { min-height: 75vh; }
+
+.member-home { max-width: 900px; margin-inline: auto; }
+.member-welcome { padding: 28px 0; margin-bottom: 18px; border-bottom: 1px solid var(--platform-line); }
+.community-platform .member-welcome h1 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -.04em; color: #1b4938; margin-block: 12px; }
+.member-welcome > button { border: 1px solid #d3e3d9; background: white; border-radius: 10px; padding: 10px 14px; color: #245b43; }
+.member-home .platform-list-row { padding: 16px 12px; }
+.member-home .platform-list-row > span { color: #4b6559; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.member-unread { display: inline-block; margin-left: 10px; padding: 4px 8px; border-radius: 20px; background: #e4f3e9; font-size: 11px; font-weight: 600; color: #226343; }
+.member-quiet { padding: 30px 12px; margin-bottom: 18px; }
+.member-quiet h2 { font-size: 19px; color: #345b49; }
+.profile-editor summary { cursor: pointer; font-weight: 650; color: #234e3a; padding-block: 5px; }
+.profile-editor .platform-form { margin-top: 18px; }
+.profile-email { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .member-welcome { padding-top: 12px; } .member-home .platform-card { padding: 20px 16px; } }
