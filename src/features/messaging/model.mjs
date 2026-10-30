@@ -21,6 +21,9 @@ export function initialMessage() {
 }
 
 export function featureError(error) {
-  if (['PGRST202', 'PGRST205', '42P01', '42883'].includes(error?.code)) return 'This feature is unavailable. Refresh and try again, or ask your workspace administrator to verify the deployed API configuration.';
+  if (['PGRST202', 'PGRST205', '42P01', '42883'].includes(error?.code)) return 'This feature is unavailable. Refresh and try again, or ask your community administrator to verify the deployed API configuration.';
+  if (error?.code === '23514') return 'Check the required fields, dates, lengths and selected options.';
+  if (error?.code === '23503') return 'A selected record is no longer available. Refresh and choose again.';
+  if (error?.code === 'P0002') return 'This item is unavailable in the selected community.';
   return error?.message || 'The request could not be completed. Please try again.';
 }

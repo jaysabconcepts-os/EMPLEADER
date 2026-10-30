@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase } from "./supabase";
 
-export default function Auth({ invitationToken }) {
+export default function Auth({ invitationToken, invitationKind = "invite" }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,20 +18,28 @@ export default function Auth({ invitationToken }) {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: invitationToken ? { emailRedirectTo: `${window.location.origin}${window.location.pathname}?invite=${invitationToken}` } : undefined,
+          options: invitationToken
+            ? {
+                emailRedirectTo: `${window.location.origin}${window.location.pathname}?${invitationKind}=${invitationToken}`,
+              }
+            : undefined,
         });
 
         if (error) throw error;
 
         setMessage(
-          "Registration submitted. Check your email for a confirmation link if email verification is enabled."
+          "Registration submitted. Check your email for a confirmation link if email verification is enabled.",
         );
       } else if (mode === "reset") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}${window.location.pathname}?recovery=1` });
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}${window.location.pathname}?recovery=1`,
+        });
 
         if (error) throw error;
 
-        setMessage("If the account exists, a password reset email will be sent.");
+        setMessage(
+          "If the account exists, a password reset email will be sent.",
+        );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -53,16 +61,14 @@ export default function Auth({ invitationToken }) {
         <div className="auth-logo">E</div>
 
         <h1>EMPLEADER</h1>
-        <p className="auth-subtitle">
-          Leadership, organized.
-        </p>
+        <p className="auth-subtitle">Leadership, organized.</p>
 
         <h2>
           {mode === "register"
             ? "Create your account"
             : mode === "reset"
-            ? "Reset your password"
-            : "Welcome back"}
+              ? "Reset your password"
+              : "Welcome back"}
         </h2>
 
         <form onSubmit={handleSubmit}>
@@ -79,7 +85,9 @@ export default function Auth({ invitationToken }) {
           {mode !== "reset" && (
             <input
               aria-label="Password"
-              autoComplete={mode === "register" ? "new-password" : "current-password"}
+              autoComplete={
+                mode === "register" ? "new-password" : "current-password"
+              }
               type="password"
               placeholder="Password"
               value={password}
@@ -93,10 +101,10 @@ export default function Auth({ invitationToken }) {
             {loading
               ? "Please wait..."
               : mode === "register"
-              ? "Create account"
-              : mode === "reset"
-              ? "Send reset email"
-              : "Sign in"}
+                ? "Create account"
+                : mode === "reset"
+                  ? "Send reset email"
+                  : "Sign in"}
           </button>
         </form>
 

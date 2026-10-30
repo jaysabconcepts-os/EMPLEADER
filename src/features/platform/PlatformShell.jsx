@@ -1,0 +1,486 @@
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { supabase } from "../../supabase";
+import { AccessContext } from "../access/accessContext";
+const MemberManager = lazy(() => import("../../MemberManager"));
+const GroupManager = lazy(() => import("../../GroupManager"));
+import { call } from "../messaging/api";
+const Activities = lazy(() => import("./Activities"));
+const CommunityMessages = lazy(() => import("./CommunityMessages"));
+const CommunitySettings = lazy(() => import("./CommunitySettings"));
+import CommunityDashboard from "./CommunityDashboard";
+import MemberImport from "./MemberImport";
+import {
+  MAIN_NAVIGATION,
+  COMMUNITY_TABS,
+  isManager,
+  platformAccess,
+} from "./model.mjs";
+const symbols = {
+  Dashboard: "◈",
+  Communities: "▦",
+  Messages: "✉",
+  Activities: "◷",
+};
+function savedCommunity(userId) {
+  try {
+    return localStorage.getItem(`empleader_community_${userId}`);
+  } catch {
+    return null;
+  }
+}
+export default function PlatformShell({ user, onSignOut }) {
+  const [context, setContext] = useState(null),
+    [error, setError] = useState(""),
+    [missing, setMissing] = useState(false),
+    [revision, setRevision] = useState(0),
+    [selected, setSelected] = useState(() => savedCommunity(user.id)),
+    [page, setPage] = useState("Dashboard"),
+    [tab, setTab] = useState("Overview"),
+    [modal, setModal] = useState(false),
+    [creating, setCreating] = useState(false),
+    [form, setForm] = useState({ name: "", description: "", portal: false }),
+    [memberRevision, setMemberRevision] = useState(0);
+  const refresh = useCallback(() => setRevision((v) => v + 1), []);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const { data, error } = await supabase.rpc("em_account_context");
+      if (!active) return;
+      if (error) {
+        setContext(null);
+        setMissing(["PGRST202", "42883"].includes(error.code));
+        setError(error.message);
+        return;
+      }
+      if (!data || data.version !== 2) {
+        setContext(null);
+        setMissing(true);
+        setError("Community platform APIs are not available.");
+        return;
+      }
+      setContext(data);
+      setError("");
+      setMissing(false);
+      setSelected((id) =>
+        id === ""
+          ? ""
+          : data.communities.some((c) => c.id === id)
+            ? id
+            : id === null
+              ? data.communities[0]?.id || ""
+              : "",
+      );
+    }
+    load().catch((error) => {
+      if (active) {
+        setContext(null);
+        setError(error.message);
+      }
+    });
+    window.addEventListener("focus", refresh);
+    const timer = setInterval(refresh, 60000);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+      clearInterval(timer);
+    };
+  }, [user.id, revision, refresh]);
+  useEffect(() => {
+    if (selected === null) return;
+    try {
+      localStorage.setItem(`empleader_community_${user.id}`, selected);
+    } catch {
+      /* Storage is optional. */
+    }
+  }, [selected, user.id]);
+  const communities = context?.communities || [];
+  const community = communities.find((c) => c.id === selected);
+  const access = useMemo(() => platformAccess(community), [community]);
+  const manager = isManager(community?.role);
+  const compatibility = community
+    ? { id: community.workspace_id, name: community.name }
+    : null;
+  const membersChanged = useCallback(() => {}, []);
+  function select(id) {
+    setSelected(id);
+    setTab("Overview");
+    try {
+      localStorage.setItem(`empleader_community_${user.id}`, id);
+    } catch {
+      /* Selection still works when browser storage is unavailable. */
+    }
+  }
+  function open(c, target = "Overview") {
+    select(c.id);
+    setTab(target);
+    setPage("Communities");
+  }
+  async function create(event) {
+    event.preventDefault();
+    if (creating) return;
+    setCreating(true);
+    setError("");
+    try {
+      const id = await call("em_create_community", {
+        p_name: form.name,
+        p_description: form.description,
+        p_portal: form.portal,
+      });
+      select(id);
+      setModal(false);
+      setForm({ name: "", description: "", portal: false });
+      setPage("Communities");
+      refresh();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setCreating(false);
+    }
+  }
+  async function signOut() {
+    const error = await onSignOut();
+    if (error) setError(error.message);
+  }
+  if (!context)
+    return (
+      <div className="auth-page">
+        <div className="auth-card">
+          <div className="auth-logo">E</div>
+          <h1>EMPLEADER</h1>
+          {error ? (
+            <>
+              <h2>
+                {missing
+                  ? "Community upgrade required"
+                  : "Unable to load your account"}
+              </h2>
+              <p role="alert">
+                {missing
+                  ? "The community platform update is awaiting administrator setup. Your existing records are preserved. Please contact the account owner to complete setup."
+                  : error}
+              </p>
+              <button onClick={refresh}>Retry</button>
+            </>
+          ) : (
+            <p role="status">Loading your communities…</p>
+          )}
+          <button className="text-button" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
+      </div>
+    );
+  const tabs = manager
+    ? COMMUNITY_TABS
+    : ["Overview", "Messages", "Activities"];
+  let content;
+  if (page === "Dashboard")
+    content = (
+      <CommunityDashboard
+        profile={context.profile}
+        communities={communities}
+        selected={community}
+        onOpen={open}
+        onProfileSaved={refresh}
+      />
+    );
+  else if (page === "Communities" && !community)
+    content = (
+      <section>
+        <div className="page-heading">
+          <div>
+            <div className="eyebrow">YOUR COMMUNITIES</div>
+            <h1>All Communities</h1>
+            <p>Choose a community to manage or participate.</p>
+          </div>
+          <button className="primary-button" onClick={() => setModal(true)}>
+            ＋ Create community
+          </button>
+        </div>
+        <div className="community-cards">
+          {communities.map((c) => (
+            <button
+              className="platform-card community-tile"
+              key={c.id}
+              onClick={() => open(c)}
+            >
+              <span className="community-avatar">{c.name.slice(0, 1)}</span>
+              <h2>{c.name}</h2>
+              <p>{c.description}</p>
+              <span className="access-badge">{c.role}</span>
+              <small>
+                {c.member_portal_enabled
+                  ? "Member portal enabled"
+                  : "Managed records only"}
+              </small>
+            </button>
+          ))}
+        </div>
+        {!communities.length && (
+          <div className="platform-card">
+            <h2>Your community starts here</h2>
+            <p>
+              Create your first community, or accept an invitation from its
+              owner.
+            </p>
+          </div>
+        )}
+      </section>
+    );
+  else if (!community)
+    content = (
+      <section className="platform-card">
+        <h1>Select a community</h1>
+        <p>Choose a community in the switcher or open All Communities.</p>
+        <button onClick={() => setPage("Communities")}>All Communities</button>
+      </section>
+    );
+  else {
+    const view = page === "Communities" ? tab : page;
+    content = (
+      <>
+        <header className="selected-community">
+          <div>
+            <div className="eyebrow">{access.role}</div>
+            <h1>{community.name}</h1>
+            <p>{community.description}</p>
+          </div>
+          <button
+            onClick={() => {
+              select("");
+              setPage("Communities");
+            }}
+          >
+            All Communities
+          </button>
+        </header>
+        {page === "Communities" && (
+          <nav className="platform-tabs" aria-label="Community sections">
+            {tabs.map((item) => (
+              <button
+                key={item}
+                aria-current={tab === item ? "page" : undefined}
+                onClick={() => setTab(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </nav>
+        )}
+        <div key={`${community.id}-${view}`}>
+          {view === "Overview" && (
+            <CommunityDashboard
+              profile={context.profile}
+              communities={communities}
+              selected={community}
+              onOpen={open}
+              onProfileSaved={refresh}
+            />
+          )}
+          {view === "Members" && manager && (
+            <>
+              <MemberImport
+                community={community}
+                onComplete={() => {
+                  setMemberRevision((v) => v + 1);
+                  refresh();
+                }}
+              />
+              <MemberManager
+                key={`${community.id}-${memberRevision}`}
+                workspace={compatibility}
+                community={community}
+                onMembersChanged={membersChanged}
+              />
+            </>
+          )}
+          {view === "Groups" && manager && (
+            <GroupManager workspace={compatibility} community={community} />
+          )}
+          {view === "Messages" && (
+            <CommunityMessages community={community} manager={manager} />
+          )}
+          {view === "Activities" && (
+            <Activities community={community} manager={manager} />
+          )}
+          {view === "Settings" && manager && (
+            <CommunitySettings
+              community={community}
+              user={user}
+              onSaved={refresh}
+            />
+          )}
+        </div>
+      </>
+    );
+  }
+  return (
+    <AccessContext.Provider value={access}>
+      <div className="app-shell community-platform">
+        <aside className="sidebar">
+          <div className="sidebar-top">
+            <button className="brand" onClick={() => setPage("Dashboard")}>
+              <span className="brand-symbol">E</span>
+              <span className="brand-name">EMPLEADER</span>
+            </button>
+          </div>
+          <div className="sidebar-content">
+            <div className="nav-section-label">YOUR COMMUNITY</div>
+            <nav className="sidebar-nav" aria-label="Main navigation">
+              {MAIN_NAVIGATION.map((item) => (
+                <button
+                  className={`nav-item ${page === item ? "active" : ""}`}
+                  key={item}
+                  aria-current={page === item ? "page" : undefined}
+                  onClick={() => setPage(item)}
+                >
+                  <span aria-hidden="true" className="platform-nav-symbol">
+                    {symbols[item]}
+                  </span>
+                  {item}
+                </button>
+              ))}
+            </nav>
+          </div>
+          <footer className="sidebar-footer">
+            <div className="profile-details">
+              <strong>{context.profile.name || user.email}</strong>
+              <span>{user.email}</span>
+              <button className="text-button" onClick={signOut}>
+                Sign out
+              </button>
+            </div>
+          </footer>
+        </aside>
+        <div className="main-layout">
+          <header className="topbar">
+            <button
+              className="mobile-brand"
+              onClick={() => setPage("Dashboard")}
+            >
+              EMPLEADER
+            </button>
+            <div className="desktop-breadcrumb">
+              {page}
+              {community && ` / ${community.name}`}
+            </div>
+            <div className="topbar-actions">
+              <label className="community-switcher">
+                Community
+                <select
+                  aria-label="Selected community"
+                  value={community?.id || ""}
+                  onChange={(e) => select(e.target.value)}
+                >
+                  <option value="">All Communities</option>
+                  {communities.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button onClick={() => setModal(true)} className="primary-button">
+                ＋ Create community
+              </button>
+              <button onClick={signOut}>Sign out</button>
+            </div>
+          </header>
+          <main className="main-content">
+            {error && (
+              <p role="alert" className="message-error">
+                {error}
+              </p>
+            )}
+            <Suspense
+              fallback={<p role="status">Loading community section…</p>}
+            >
+              {content}
+            </Suspense>
+          </main>
+        </div>
+        <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+          {MAIN_NAVIGATION.map((item) => (
+            <button
+              key={item}
+              className={`nav-item ${page === item ? "active" : ""}`}
+              aria-current={page === item ? "page" : undefined}
+              onClick={() => setPage(item)}
+            >
+              <span aria-hidden="true">{symbols[item]}</span>
+              <span>{item}</span>
+            </button>
+          ))}
+        </nav>
+        {modal && (
+          <div className="platform-modal-overlay">
+            <section
+              className="platform-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="create-community-title"
+            >
+              <h2 id="create-community-title">Create a community</h2>
+              <form className="platform-form" onSubmit={create}>
+                <fieldset disabled={creating}>
+                  <legend>Community details</legend>
+                  <label>
+                    Name
+                    <input
+                      autoFocus
+                      required
+                      maxLength={100}
+                      value={form.name}
+                      onChange={(e) =>
+                        setForm({ ...form, name: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Description
+                    <textarea
+                      maxLength={2000}
+                      value={form.description}
+                      onChange={(e) =>
+                        setForm({ ...form, description: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label className="check-label">
+                    <input
+                      type="checkbox"
+                      checked={form.portal}
+                      onChange={(e) =>
+                        setForm({ ...form, portal: e.target.checked })
+                      }
+                    />
+                    Allow members to access this community?
+                  </label>
+                  <p>
+                    Member access remains invitation-only. Disabling the portal
+                    never deletes member records.
+                  </p>
+                  <div className="composer-actions">
+                    <button className="primary-button">
+                      {creating ? "Creating…" : "Create community"}
+                    </button>
+                    <button type="button" onClick={() => setModal(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </fieldset>
+              </form>
+            </section>
+          </div>
+        )}
+      </div>
+    </AccessContext.Provider>
+  );
+}

@@ -1,3 +1,4 @@
+import { call } from "./features/messaging/api";
 import { readAll } from "./data/readAll.mjs";
 import { useAccess } from "./features/access/accessContext";
 import { useEffect, useMemo, useState } from "react";
@@ -17,6 +18,9 @@ export default function GroupManager({ community, workspace }) {
   const [description, setDescription] = useState("");
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -24,10 +28,13 @@ export default function GroupManager({ community, workspace }) {
   const [revision, setRevision] = useState(0);
   const [groupRoleReady, setGroupRoleReady] = useState(false);
   useEffect(() => {
-    const refresh = () => setRevision(value => value + 1);
+    const refresh = () => setRevision((value) => value + 1);
     window.addEventListener("empleader-leadership-changed", refresh);
     window.addEventListener("empleader-members-changed", refresh);
-    return () => { window.removeEventListener("empleader-leadership-changed", refresh); window.removeEventListener("empleader-members-changed", refresh); };
+    return () => {
+      window.removeEventListener("empleader-leadership-changed", refresh);
+      window.removeEventListener("empleader-members-changed", refresh);
+    };
   }, []);
 
   useEffect(() => {
@@ -42,45 +49,55 @@ export default function GroupManager({ community, workspace }) {
       setSelectedGroupId(null);
 
       if (!community?.id || !workspaceId) {
-        setError("Workspace or community information is missing.");
+        setError("Community information is missing.");
         setLoading(false);
         return;
       }
 
-      const [
-        groupsResult,
-        membersResult,
-        membershipsResult,
-        rolesResult,
-      ] = await Promise.all([
-        readAll(supabase
-          .from("groups")
-          .select("id, community_id, name, description")
-          .eq("workspace_id", workspaceId)
-          .eq("community_id", community.id)
-          .order("name")),
+      const [groupsResult, membersResult, membershipsResult, rolesResult] =
+        await Promise.all([
+          readAll(
+            supabase
+              .from("groups")
+              .select("id, community_id, name, description")
+              .eq("workspace_id", workspaceId)
+              .eq("community_id", community.id)
+              .is("archived_at", null)
+              .order("name"),
+          ),
 
-        readAll(supabase
-          .from("members")
-          .select("id, full_name")
-          .eq("workspace_id", workspaceId)
-          .eq("community_id", community.id)
-          .order("full_name")),
+          readAll(
+            supabase
+              .from("members")
+              .select("id, full_name")
+              .eq("workspace_id", workspaceId)
+              .eq("community_id", community.id)
+              .is("archived_at", null)
+              .order("full_name"),
+          ),
 
-        readAll(supabase
-          .from("group_members")
-          .select("id, group_id, member_id, is_leader")
-          .eq("workspace_id", workspaceId)),
-        readAll(supabase.from('leadership_roles').select('id,name')
-          .eq('workspace_id', workspaceId).eq('scope', 'group')),
-      ]);
+          readAll(
+            supabase
+              .from("group_members")
+              .select("id, group_id, member_id, is_leader")
+              .eq("workspace_id", workspaceId),
+          ),
+          readAll(
+            supabase
+              .from("leadership_roles")
+              .select("id,name")
+              .eq("workspace_id", workspaceId)
+              .eq("scope", "group"),
+          ),
+        ]);
 
       if (!active) return;
 
       const firstError =
         groupsResult.error ||
         membersResult.error ||
-        membershipsResult.error || rolesResult.error;
+        membershipsResult.error ||
+        rolesResult.error;
 
       if (firstError) {
         setError(firstError.message);
@@ -89,12 +106,16 @@ export default function GroupManager({ community, workspace }) {
         const groupIds = new Set(loadedGroups.map((g) => g.id));
 
         setGroups(loadedGroups);
-        setGroupRoleReady(rolesResult.data.some(role => role.name.toLowerCase() === 'group leader'));
+        setGroupRoleReady(
+          rolesResult.data.some(
+            (role) => role.name.toLowerCase() === "group leader",
+          ),
+        );
         setMembers(membersResult.data || []);
         setMemberships(
           (membershipsResult.data || []).filter((m) =>
-            groupIds.has(m.group_id)
-          )
+            groupIds.has(m.group_id),
+          ),
         );
       }
 
@@ -108,21 +129,19 @@ export default function GroupManager({ community, workspace }) {
     };
   }, [community?.id, workspaceId, revision]);
 
-  const selectedGroup = groups.find((g) =>
-    same(g.id, selectedGroupId)
-  );
+  const selectedGroup = groups.find((g) => same(g.id, selectedGroupId));
 
   const filteredMembers = useMemo(() => {
     return members.filter((m) =>
-      (m.full_name || "")
-        .toLowerCase()
-        .includes(search.toLowerCase())
+      (m.full_name || "").toLowerCase().includes(search.toLowerCase()),
     );
   }, [members, search]);
 
   function groupMemberships(groupId) {
-    return memberships.filter((m) =>
-      same(m.group_id, groupId)
+    return memberships.filter(
+      (m) =>
+        same(m.group_id, groupId) &&
+        members.some((member) => same(member.id, m.member_id)),
     );
   }
 
@@ -133,7 +152,7 @@ export default function GroupManager({ community, workspace }) {
     if (!name.trim() || saving) return;
 
     if (!workspaceId) {
-      setError("No workspace selected.");
+      setError("No community selected.");
       return;
     }
 
@@ -159,9 +178,7 @@ export default function GroupManager({ community, workspace }) {
       setDescription("");
       setSelectedGroupId(data.id);
 
-      window.dispatchEvent(
-        new Event("empleader-groups-changed")
-      );
+      window.dispatchEvent(new Event("empleader-groups-changed"));
     } catch (err) {
       setError(err.message || "Could not create group.");
     } finally {
@@ -179,8 +196,7 @@ export default function GroupManager({ community, workspace }) {
     try {
       const existing = memberships.find(
         (m) =>
-          same(m.group_id, selectedGroup.id) &&
-          same(m.member_id, memberId)
+          same(m.group_id, selectedGroup.id) && same(m.member_id, memberId),
       );
 
       if (existing) {
@@ -188,12 +204,18 @@ export default function GroupManager({ community, workspace }) {
           .from("group_members")
           .delete()
           .eq("id", existing.id)
-          .eq("workspace_id", workspaceId).select("id");
+          .eq("workspace_id", workspaceId)
+          .select("id");
 
         if (deleteError) throw deleteError;
 
-        if (!removed?.length) throw new Error("Membership was not removed. Refresh and check your access.");
-        setMemberships((previous) => previous.filter((m) => !same(m.id, existing.id)));
+        if (!removed?.length)
+          throw new Error(
+            "Membership was not removed. Refresh and check your access.",
+          );
+        setMemberships((previous) =>
+          previous.filter((m) => !same(m.id, existing.id)),
+        );
       } else {
         const { data, error: insertError } = await supabase
           .from("group_members")
@@ -211,9 +233,7 @@ export default function GroupManager({ community, workspace }) {
         setMemberships((previous) => [...previous, data]);
       }
 
-      window.dispatchEvent(
-        new Event("empleader-groups-changed")
-      );
+      window.dispatchEvent(new Event("empleader-groups-changed"));
     } catch (err) {
       setError(err.message || "Could not update group membership.");
     } finally {
@@ -231,8 +251,7 @@ export default function GroupManager({ community, workspace }) {
     try {
       const existing = memberships.find(
         (m) =>
-          same(m.group_id, selectedGroup.id) &&
-          same(m.member_id, memberId)
+          same(m.group_id, selectedGroup.id) && same(m.member_id, memberId),
       );
 
       if (existing) {
@@ -249,9 +268,7 @@ export default function GroupManager({ community, workspace }) {
         if (updateError) throw updateError;
 
         setMemberships((previous) =>
-          previous.map((m) =>
-            same(m.id, existing.id) ? data : m
-          )
+          previous.map((m) => (same(m.id, existing.id) ? data : m)),
         );
       } else {
         const { data, error: insertError } = await supabase
@@ -270,11 +287,35 @@ export default function GroupManager({ community, workspace }) {
         setMemberships((previous) => [...previous, data]);
       }
 
-      window.dispatchEvent(
-        new Event("empleader-groups-changed")
-      );
+      window.dispatchEvent(new Event("empleader-groups-changed"));
     } catch (err) {
       setError(err.message || "Could not update group leader.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveGroup(event) {
+    event.preventDefault();
+    if (!canManage || saving || !selectedGroup || !editName.trim()) return;
+    setSaving(true);
+    setError("");
+    try {
+      const { data, error } = await supabase
+        .from("groups")
+        .update({ name: editName.trim(), description: editDescription.trim() })
+        .eq("id", selectedGroup.id)
+        .eq("community_id", community.id)
+        .select("id,name,description,community_id")
+        .single();
+      if (error) throw error;
+      setGroups((previous) =>
+        previous.map((group) => (group.id === data.id ? data : group)),
+      );
+      setEditing(false);
+      window.dispatchEvent(new Event("empleader-groups-changed"));
+    } catch (error) {
+      setError(error.message);
     } finally {
       setSaving(false);
     }
@@ -284,39 +325,28 @@ export default function GroupManager({ community, workspace }) {
     if (!canManage) return;
     if (saving) return;
 
-    if (!window.confirm(`Delete ${group.name}?`)) return;
+    if (
+      !window.confirm(
+        `Remove ${group.name} from active groups? Membership history is retained.`,
+      )
+    )
+      return;
 
     setSaving(true);
     setError("");
 
     try {
-      const { data, error: deleteError } = await supabase
-        .from("groups")
-        .delete()
-        .eq("id", group.id)
-        .eq("workspace_id", workspaceId)
-        .eq("community_id", community.id)
-        .select("id");
+      await call("em_archive_group", { p_group: group.id });
 
-      if (deleteError) throw deleteError;
-
-      if (!data?.length) {
-        throw new Error("Group could not be deleted.");
-      }
-
-      setGroups((previous) =>
-        previous.filter((g) => !same(g.id, group.id))
-      );
+      setGroups((previous) => previous.filter((g) => !same(g.id, group.id)));
 
       setMemberships((previous) =>
-        previous.filter((m) => !same(m.group_id, group.id))
+        previous.filter((m) => !same(m.group_id, group.id)),
       );
 
       setSelectedGroupId(null);
 
-      window.dispatchEvent(
-        new Event("empleader-groups-changed")
-      );
+      window.dispatchEvent(new Event("empleader-groups-changed"));
     } catch (err) {
       setError(err.message || "Could not delete group.");
     } finally {
@@ -386,10 +416,13 @@ export default function GroupManager({ community, workspace }) {
       `}</style>
 
       <h2>Groups Management</h2>
-      <p>
-        Create groups, organise members, and assign group leaders.
-      </p>
-      {!loading && !error && !groupRoleReady && <p role="status">Group membership changes need the Group Leader role. A workspace administrator can install default roles under Leadership Management → Roles &amp; Permissions below.</p>}
+      <p>Create groups, organise members, and assign group leaders.</p>
+      {!loading && !error && !groupRoleReady && (
+        <p role="status">
+          Group setup is incomplete. Ask the community owner to review the
+          community configuration.
+        </p>
+      )}
 
       {error && (
         <div className="em-groups-error" role="alert">
@@ -429,9 +462,7 @@ export default function GroupManager({ community, workspace }) {
       ) : (
         <>
           <div className="em-groups-list">
-            {groups.length === 0 && (
-              <p>No groups created yet.</p>
-            )}
+            {groups.length === 0 && <p>No groups created yet.</p>}
 
             {groups.map((g) => {
               const assigned = groupMemberships(g.id);
@@ -443,7 +474,10 @@ export default function GroupManager({ community, workspace }) {
                   className={`em-groups-item ${
                     same(selectedGroupId, g.id) ? "active" : ""
                   }`}
-                  onClick={() => setSelectedGroupId(g.id)}
+                  onClick={() => {
+                    setSelectedGroupId(g.id);
+                    setEditing(false);
+                  }}
                 >
                   <strong>{g.name}</strong>
                   <small>
@@ -458,11 +492,51 @@ export default function GroupManager({ community, workspace }) {
           {selectedGroup && (
             <div className="em-groups-panel">
               <h2>{selectedGroup.name}</h2>
-              <p>
-                {selectedGroup.description ||
-                  "No description provided."}
-              </p>
+              <p>{selectedGroup.description || "No description provided."}</p>
 
+              {canManage && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    setEditing(true);
+                    setEditName(selectedGroup.name);
+                    setEditDescription(selectedGroup.description || "");
+                  }}
+                >
+                  Edit group
+                </button>
+              )}
+              {editing && (
+                <form onSubmit={saveGroup}>
+                  <label>
+                    Group name
+                    <input
+                      required
+                      maxLength={100}
+                      value={editName}
+                      onChange={(event) => setEditName(event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Description
+                    <textarea
+                      value={editDescription}
+                      onChange={(event) =>
+                        setEditDescription(event.target.value)
+                      }
+                    />
+                  </label>
+                  <button disabled={saving}>Save group</button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setEditing(false)}
+                  >
+                    Cancel
+                  </button>
+                </form>
+              )}
               <h3>Assign members and leaders</h3>
 
               <input
@@ -480,7 +554,7 @@ export default function GroupManager({ community, workspace }) {
                 const membership = memberships.find(
                   (item) =>
                     same(item.group_id, selectedGroup.id) &&
-                    same(item.member_id, m.id)
+                    same(item.member_id, m.id),
                 );
 
                 return (
@@ -518,7 +592,7 @@ export default function GroupManager({ community, workspace }) {
                 disabled={saving || !canManage}
                 onClick={() => removeGroup(selectedGroup)}
               >
-                Delete group
+                Remove group
               </button>
             </div>
           )}
