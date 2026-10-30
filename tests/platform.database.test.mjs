@@ -777,6 +777,16 @@ test("community upgrade: migrations, scoped authority, invitations, inboxes, eve
       await db.exec("reset role");
       assert.equal(await scalar("select status from public.em_member_access where member_id=$1", [registrationMember]), "revoked");
     });
+    await db.exec("reset role");
+    await db.exec(fs.readFileSync(new URL("../supabase/review/060_member_phone_validation.sql", import.meta.url), "utf8"));
+    await t.test("database rejects alphabetic phones on direct writes and imports", async () => {
+      await login(owner);
+      await assert.rejects(rpc("em_import_members", [registrationCommunity, [{ full_name: "Invalid phone", phone: "form" }]]), /em_members_phone_digits/);
+      await rpc("em_import_members", [registrationCommunity, [{ full_name: "Valid phone", phone: "0201234567" }]]);
+      await db.exec("reset role");
+      await assert.rejects(db.query("update public.members set phone='abc' where id=$1", [m]), /em_members_phone_digits/);
+      assert.equal(await scalar("select phone from public.members where community_id=$1 and full_name='Valid phone'", [registrationCommunity]), "0201234567");
+    });
     await login(owner);
     assert.equal(
       await scalar("select count(*) from public.members where id=$1", [m]),

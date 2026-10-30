@@ -1,3 +1,4 @@
+import { PHONE_PATTERN, isValidPhone, isPhoneInput } from "./features/platform/phone.mjs";
 import { readAll } from "./data/readAll.mjs";
 import { useAccess } from "./features/access/accessContext";
 import { useEffect, useMemo, useState, useCallback } from "react";
@@ -391,6 +392,10 @@ export default function MemberManager({
       return;
     }
 
+    if (!isValidPhone(form.phone)) {
+      setError("Phone number must contain digits only, with an optional leading + (maximum 15 digits).");
+      return;
+    }
     setSaving(true);
     setError("");
 
@@ -1050,16 +1055,19 @@ export default function MemberManager({
                     <input
                       id={`member-${key}`}
                       type={type}
+                      inputMode={key === "phone" ? "tel" : undefined}
+                      autoComplete={key === "phone" ? "tel" : undefined}
+                      pattern={key === "phone" ? PHONE_PATTERN : undefined}
+                      maxLength={key === "phone" ? 16 : undefined}
+                      title={key === "phone" ? "Digits only, optionally starting with +; maximum 15 digits" : undefined}
                       required={required}
                       value={form[key]}
                       style={styles.input}
                       max={key === "dateOfBirth" ? today() : undefined}
-                      onChange={(event) =>
-                        setForm((previous) => ({
-                          ...previous,
-                          [key]: event.target.value,
-                        }))
-                      }
+                      onChange={(event) => {
+                        if (key === "phone" && !isPhoneInput(event.target.value)) return;
+                        setForm((previous) => ({ ...previous, [key]: event.target.value }));
+                      }}
                     />
                   </div>
                 ))}

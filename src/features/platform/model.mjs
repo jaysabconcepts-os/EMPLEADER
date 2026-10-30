@@ -1,3 +1,4 @@
+import { isValidPhone } from "./phone.mjs";
 export const MAIN_NAVIGATION = [
   "Dashboard",
   "Communities",
@@ -93,6 +94,7 @@ export function parseMemberCSV(source) {
       );
     if (result.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result.email))
       throw new Error(`Row ${index + 2}: invalid email.`);
+    if (!isValidPhone(result.phone)) throw new Error(`Row ${index + 2}: phone must contain digits only, optionally starting with + (maximum 15 digits).`);
     for (const key of ["date_joined", "date_of_birth"])
       if (
         result[key] &&
