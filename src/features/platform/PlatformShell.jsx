@@ -22,12 +22,7 @@ import {
   isManager,
   platformAccess,
 } from "./model.mjs";
-const symbols = {
-  Dashboard: "◈",
-  Communities: "▦",
-  Messages: "✉",
-  Activities: "◷",
-};
+import PlatformIcon from "./PlatformIcon";
 function savedCommunity(userId) {
   try {
     return localStorage.getItem(`empleader_community_${userId}`);
@@ -42,6 +37,7 @@ export default function PlatformShell({ user, onSignOut }) {
     [revision, setRevision] = useState(0),
     [selected, setSelected] = useState(() => savedCommunity(user.id)),
     [page, setPage] = useState("Dashboard"),
+    [communitySearch, setCommunitySearch] = useState(""),
     [tab, setTab] = useState("Overview"),
     [modal, setModal] = useState(false),
     [creating, setCreating] = useState(false),
@@ -101,6 +97,9 @@ export default function PlatformShell({ user, onSignOut }) {
     }
   }, [selected, user.id]);
   const communities = context?.communities || [];
+  const visibleCommunities = communities.filter((c) =>
+    `${c.name} ${c.description || ""}`.toLowerCase().includes(communitySearch.trim().toLowerCase()),
+  );
   const community = communities.find((c) => c.id === selected);
   const access = useMemo(() => platformAccess(community), [community]);
   const manager = isManager(community?.role);
@@ -204,8 +203,13 @@ export default function PlatformShell({ user, onSignOut }) {
             ＋ Create community
           </button>
         </div>
+        <label className="community-search">
+          <span>Find your community</span>
+          <input type="search" placeholder="Search by name or description…" value={communitySearch} onChange={(e) => setCommunitySearch(e.target.value)} />
+        </label>
+        <p className="search-summary" role="status">{visibleCommunities.length} communities available</p>
         <div className="community-cards">
-          {communities.map((c) => (
+          {visibleCommunities.map((c) => (
             <button
               className="platform-card community-tile"
               key={c.id}
@@ -223,6 +227,13 @@ export default function PlatformShell({ user, onSignOut }) {
             </button>
           ))}
         </div>
+        {!!communities.length && !visibleCommunities.length && (
+          <div className="platform-card">
+            <h2>No matching communities</h2>
+            <p>Try a different name or clear your search to see all communities.</p>
+            <button onClick={() => setCommunitySearch("")}>Clear search</button>
+          </div>
+        )}
         {!communities.length && (
           <div className="platform-card">
             <h2>Your community starts here</h2>
@@ -324,6 +335,7 @@ export default function PlatformShell({ user, onSignOut }) {
   return (
     <AccessContext.Provider value={access}>
       <div className="app-shell community-platform">
+        <a className="platform-skip-link" href="#main-content">Skip to content</a>
         <aside className="sidebar">
           <div className="sidebar-top">
             <button className="brand" onClick={() => setPage("Dashboard")}>
@@ -342,7 +354,7 @@ export default function PlatformShell({ user, onSignOut }) {
                   onClick={() => setPage(item)}
                 >
                   <span aria-hidden="true" className="platform-nav-symbol">
-                    {symbols[item]}
+                    <PlatformIcon name={item} />
                   </span>
                   {item}
                 </button>
@@ -393,14 +405,14 @@ export default function PlatformShell({ user, onSignOut }) {
               <button onClick={signOut}>Sign out</button>
             </div>
           </header>
-          <main className="main-content">
+          <main className="main-content" id="main-content" tabIndex={-1}>
             {error && (
               <p role="alert" className="message-error">
                 {error}
               </p>
             )}
             <Suspense
-              fallback={<p role="status">Loading community section…</p>}
+              fallback={<div className="platform-loading" role="status"><span className="loading-orbit" />Loading community section…</div>}
             >
               {content}
             </Suspense>
@@ -414,7 +426,7 @@ export default function PlatformShell({ user, onSignOut }) {
               aria-current={page === item ? "page" : undefined}
               onClick={() => setPage(item)}
             >
-              <span aria-hidden="true">{symbols[item]}</span>
+              <span aria-hidden="true"><PlatformIcon name={item} /></span>
               <span>{item}</span>
             </button>
           ))}

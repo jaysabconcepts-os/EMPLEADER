@@ -107,7 +107,7 @@ export default function CommunityDashboard({
     (selected ? [selected] : communities).filter((c) => isManager(c.role))
       .length;
   return (
-    <section>
+    <section className="platform-dashboard">
       <div className="welcome-section">
         <div>
           <div className="eyebrow">YOUR COMMUNITY AT A GLANCE</div>
@@ -209,7 +209,7 @@ export default function CommunityDashboard({
           {data && !activity.length && <p>No recent activity available.</p>}
         </section>
       </div>
-      {!data && <p role="status">Loading community insights…</p>}
+      {!data && <div className="platform-loading" role="status"><span className="loading-orbit" />Loading community insights…</div>}
       <ProfileEditor profile={profile} onSaved={onProfileSaved} />
     </section>
   );
