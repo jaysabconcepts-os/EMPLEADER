@@ -1,3 +1,4 @@
+import { sharedPreviewRows } from "./sharedCommunication.mjs";
 import { MAIN_NAVIGATION } from "./model.mjs";
 
 export function memberNavigation(data) {
@@ -14,11 +15,13 @@ export async function loadMemberHome(communities, request, now = new Date()) {
     const results = await Promise.allSettled([
       request("em_community_inbox", { p_community: community.id }),
       request("em_activities", { p_community: community.id }),
+      request("em_shared_channels", { p_community: community.id }),
     ]);
     for (const result of results) {
       if (result.status === "rejected" && !/^(Not authorized|Member access is disabled)$/i.test(result.reason?.message || "")) errors.push("Some of your updates could not load. Please refresh.");
     }
     if (results[0].status === "fulfilled") messages.push(...(results[0].value?.conversations || []).filter((m) => m.preview).map((m) => ({ ...m, community })));
+    if (results[2].status === "fulfilled") messages.push(...sharedPreviewRows(results[2].value, community));
     if (results[1].status === "fulfilled") {
       const data = results[1].value;
       events.push(...(data?.events || []).filter((e) => e.status === "published" && new Date(e.ends_at || e.starts_at) >= now).map((e) => ({ ...e, community })));

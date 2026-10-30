@@ -11,11 +11,11 @@ const empty = () => ({
   id: null,
   subject: "",
   body: "",
-  audience: "community",
+  audience: "members",
   ids: [],
   scheduledAt: "",
 });
-export default function CommunityMessages({ community, manager, onManageAccess, initialConversationId = "" }) {
+export default function CommunityMessages({ community, manager, onManageAccess, initialConversationId = "", embedded = false }) {
   const [data, setData] = useState(null),
     [selected, setSelected] = useState(initialConversationId),
     [draft, setDraft] = useState(empty),
@@ -91,8 +91,7 @@ export default function CommunityMessages({ community, manager, onManageAccess, 
       return;
     }
     if (
-      !draft.body.trim() ||
-      (draft.audience !== "community" && !draft.ids.length)
+      !draft.body.trim() || !draft.ids.length
     ) {
       setError("Enter a message and select an audience.");
       return;
@@ -118,11 +117,11 @@ export default function CommunityMessages({ community, manager, onManageAccess, 
   return (
     <section className={`messages-page ${manager ? "" : "member-messages"}`}>
       <div className="page-heading">
-        <div>
+        {!embedded && <div>
           <div className="eyebrow">MESSAGES</div>
           <h1>{manager ? community.name : "Your messages"}</h1>
           <p>{manager ? "Messages and community announcements." : `${community.name} · Messages and announcements shared with you.`}</p>
-        </div>
+        </div>}
         <button onClick={reload}>Refresh</button>
         {manager && (
           <button
@@ -248,6 +247,7 @@ export default function CommunityMessages({ community, manager, onManageAccess, 
                 </label>
                 <AudiencePicker
                   {...audience}
+                  privateOnly
                   value={draft.audience}
                   ids={draft.ids}
                   onChange={(value, ids) =>
@@ -330,8 +330,8 @@ export default function CommunityMessages({ community, manager, onManageAccess, 
                           : null,
                       subject: m.subject,
                       body: m.body,
-                      audience: m.audience_type || "community",
-                      ids: m.audience_ids || [],
+                      audience: "members",
+                      ids: m.audience_type === "members" ? m.audience_ids || [] : [],
                       scheduledAt: "",
                     });
                   }}

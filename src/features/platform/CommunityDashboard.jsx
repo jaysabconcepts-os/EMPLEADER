@@ -1,3 +1,4 @@
+import { sharedPreviewRows, messageDestination } from "./sharedCommunication.mjs";
 import { useEffect, useState } from "react";
 import { call } from "../messaging/api";
 import { isManager } from "./model.mjs";
@@ -23,12 +24,13 @@ export default function CommunityDashboard({
     async function load() {
       const results = await Promise.all(
         targets.map(async (c) => {
-          const [summary, activities, inbox] = await Promise.allSettled([
+          const [summary, activities, inbox, channels] = await Promise.allSettled([
             isManager(c.role)
               ? call("em_community_summary", { p_community: c.id })
               : Promise.resolve(null),
             call("em_activities", { p_community: c.id }),
             call("em_community_inbox", { p_community: c.id }),
+            call("em_shared_channels", { p_community: c.id }),
           ]);
           return {
             community: c,
@@ -36,10 +38,11 @@ export default function CommunityDashboard({
             activities:
               activities.status === "fulfilled" ? activities.value : null,
             inbox: inbox.status === "fulfilled" ? inbox.value : null,
+            channels: channels.status === "fulfilled" ? channels.value : null,
             failed:
               summary.status === "rejected" ||
               activities.status === "rejected" ||
-              inbox.status === "rejected",
+              inbox.status === "rejected" || channels.status === "rejected",
           };
         }),
       );
@@ -91,10 +94,7 @@ export default function CommunityDashboard({
   const messages =
     data
       ?.flatMap((r) =>
-        (r.inbox?.conversations || []).map((m) => ({
-          ...m,
-          community: r.community,
-        })),
+        [...(r.inbox?.conversations || []).map((m) => ({ ...m, community: r.community })), ...sharedPreviewRows(r.channels, r.community)],
       )
       .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)) || [];
   const activity =
@@ -199,7 +199,7 @@ export default function CommunityDashboard({
             <button
               className="platform-list-row"
               key={m.id}
-              onClick={() => onOpen(m.community, "Messages", { conversationId: m.id })}
+              onClick={() => onOpen(m.community, "Messages", messageDestination(m))}
             >
               <strong>{m.community.name}</strong>
               <small>{m.preview || "No messages yet"}</small>

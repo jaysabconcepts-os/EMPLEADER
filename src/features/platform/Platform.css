@@ -559,3 +559,33 @@
   .community-platform .overview-stat > span { font-size: 12px; }
   .community-platform .mobile-bottom-nav { gap: 1px; padding-inline: 6px; }
 }
+
+.communication-tabs { margin-bottom: 24px; }
+.communication-privacy-note { font-size: 13px; line-height: 1.6; color: #60776b; }
+.shared-channel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.shared-channel-heading p { max-width: 620px; margin-bottom: 16px; }
+.shared-channel-heading > button { flex-shrink: 0; }
+.shared-groups-layout { display: grid; grid-template-columns: minmax(190px,.65fr) minmax(0,1.8fr); gap: 22px; align-items: start; }
+.shared-group-picker { position: sticky; top: 110px; }
+.shared-group-picker .platform-list-row[aria-pressed="true"] { background: #e6f3ea; padding-inline: 12px; }
+.shared-message-list { display: grid; gap: 16px; margin-block: 22px; }
+.shared-message { padding: 20px; border: 1px solid var(--platform-line); border-radius: 14px; background: #f8fbf9; min-width: 0; }
+.shared-message header { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: #24533e; font-size: 13px; }
+.shared-message time { font-size: 11px; color: #6b8074; }
+.shared-message h3 { margin: 14px 0 8px; font-size: 18px; }
+.shared-message p { white-space: pre-wrap; overflow-wrap: anywhere; margin-block: 12px; }
+.shared-response { margin-left: 22px; border-left: 3px solid #8cbaa0; }
+.shared-reply-context { background: #eaf2ec; padding: 10px 12px; margin-top: 12px; border-radius: 8px; color: #52735e; font-size: 12px; overflow-wrap: anywhere; }
+.shared-reply-context button { margin-left: 12px; }
+.shared-composer { padding-top: 20px; border-top: 1px solid var(--platform-line); }
+.shared-composer .primary-button { justify-self: start; }
+.shared-audience-note { font-size: 12px !important; margin: 0; }
+.community-platform[data-theme="dark"] .shared-message { background: #16231c; }
+.community-platform[data-theme="dark"] .shared-message header { color: #c1e5cc; }
+.community-platform[data-theme="dark"] .shared-message time { color: #a2bbad; }
+.community-platform[data-theme="dark"] .shared-reply-context { background: #253d2e; color: #c1d7c8; }
+.community-platform[data-theme="dark"] .shared-group-picker .platform-list-row[aria-pressed="true"] { background: #2c4b36; }
+@media (max-width: 850px) { .shared-groups-layout { grid-template-columns: 1fr; gap: 0; } .shared-group-picker { position: static; } }
+@media (max-width: 560px) { .shared-message { padding: 16px; } .shared-response { margin-left: 10px; } .communication-tabs { width: 100%; } }
+.shared-group-picker { max-height: 70dvh; overflow-y: auto; }
+@media (max-width: 850px) { .shared-group-picker { max-height: 300px; } }

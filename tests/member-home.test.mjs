@@ -12,7 +12,7 @@ test("member home uses only scoped inbox and activities, never leader summaries"
       polls: [{ id: "active", status: "published" }, { id: "closed", status: "closed" }, { id: "expired", status: "published", closes_at: "2026-10-01" }],
     };
   }, now);
-  assert.deepEqual(calls.map(([name]) => name), ["em_community_inbox", "em_activities"]);
+  assert.deepEqual(calls.map(([name]) => name), ["em_community_inbox", "em_activities", "em_shared_channels"]);
   assert.ok(calls.every(([, args]) => args.p_community === "one"));
   assert.deepEqual(home.messages.map((m) => m.id), ["delivered"]);
   assert.deepEqual(home.events.map((e) => e.id), ["ongoing", "upcoming"]);

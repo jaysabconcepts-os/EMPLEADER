@@ -152,6 +152,23 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     assert.match(mobileHeader, /aria-label="Selected community"/);
     const memberHeader = renderToStaticMarkup(React.createElement(CommunityHeader, { page: "Messages", community, communities: [community], canCreate: false }));
     assert.ok(!memberHeader.includes("header-create-community"));
+    const { default: MessagesDashboard } = await server.ssrLoadModule("/src/features/platform/MessagesDashboard.jsx");
+    for (const manager of [false,true]) {
+      const sharedDashboard = renderToStaticMarkup(React.createElement(MessagesDashboard,{ community, manager }));
+      assert.match(sharedDashboard,/Message spaces/);
+      assert.match(sharedDashboard,/>Community</);
+      assert.match(sharedDashboard,/>Groups</);
+      assert.match(sharedDashboard,/Private messages/);
+      assert.ok(!sharedDashboard.includes("External delivery"));
+    }
+    const privateDashboard = renderToStaticMarkup(React.createElement(MessagesDashboard,{community,manager:true,initialConversationId:"private-thread"}));
+    assert.match(privateDashboard,/aria-current="page">Private messages/);
+    assert.match(privateDashboard,/Individual members/);
+    assert.ok(!privateDashboard.includes("Entire community"));
+    const { default: SharedChannel } = await server.ssrLoadModule("/src/features/platform/SharedChannel.jsx");
+    const sharedLoading = renderToStaticMarkup(React.createElement(SharedChannel,{communityId:community.id,communityName:community.name,channelName:community.name}));
+    assert.match(sharedLoading,/Loading shared messages/);
+    assert.ok(!sharedLoading.includes("Post to channel"));
     const screenCases = [
       [
         "/src/features/platform/PlatformShell.jsx",

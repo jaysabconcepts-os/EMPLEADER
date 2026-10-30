@@ -1,3 +1,4 @@
+import { messageDestination } from "./sharedCommunication.mjs";
 import ProfileEditor from "./ProfileEditor";
 export default function MemberDashboard({ profile, home, selected, onOpen, onMessages, onProfileSaved }) {
   const data = home.data;
@@ -13,8 +14,8 @@ export default function MemberDashboard({ profile, home, selected, onOpen, onMes
     {!data && <div className="platform-loading" role="status"><span className="loading-orbit" />Loading your updates…</div>}
     {!!data?.messages.length && <section className="platform-card">
       <h2>Messages for you</h2>
-      {data.messages.slice(0, 6).map((m) => <button className="platform-list-row" key={`${m.community.id}-${m.id}`} onClick={() => onOpen(m.community, "Messages", { conversationId: m.id })}>
-        <strong>{m.community.name}{Number(m.unread) > 0 && <span className="member-unread">{m.unread} unread</span>}</strong><span>{m.preview}</span><small>{m.community.name !== "Your community" ? m.community.name : "Your inbox"}</small>
+      {data.messages.slice(0, 6).map((m) => <button className="platform-list-row" key={`${m.community.id}-${m.id}`} onClick={() => onOpen(m.community, "Messages", messageDestination(m))}>
+        <strong>{m.community.name}{Number(m.unread) > 0 && <span className="member-unread">{m.unread} unread</span>}</strong><span>{m.preview}</span><small>{m.messageSpace === "groups" ? `Group · ${m.member_name}` : m.messageSpace === "community" ? "Community channel" : "Private inbox"}</small>
       </button>)}
     </section>}
     {!!data?.events.length && <section className="platform-card"><h2>Your upcoming activities</h2>

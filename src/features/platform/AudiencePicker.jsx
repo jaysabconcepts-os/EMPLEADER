@@ -4,6 +4,7 @@ export default function AudiencePicker({
   onChange,
   members = [],
   groups = [],
+  privateOnly = false,
 }) {
   const choices = value === "groups" ? groups : members;
   return (
@@ -12,8 +13,8 @@ export default function AudiencePicker({
       <label>
         Send to
         <select value={value} onChange={(e) => onChange(e.target.value, [])}>
-          <option value="community">Entire community</option>
-          <option value="groups">Specific groups</option>
+          {!privateOnly && <option value="community">Entire community</option>}
+          {!privateOnly && <option value="groups">Specific groups</option>}
           <option value="members">Individual members</option>
         </select>
       </label>

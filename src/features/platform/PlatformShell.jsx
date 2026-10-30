@@ -12,7 +12,7 @@ const MemberManager = lazy(() => import("../../MemberManager"));
 const GroupManager = lazy(() => import("../../GroupManager"));
 import { call } from "../messaging/api";
 const Activities = lazy(() => import("./Activities"));
-const CommunityMessages = lazy(() => import("./CommunityMessages"));
+const CommunityMessages = lazy(() => import("./MessagesDashboard"));
 const CommunitySettings = lazy(() => import("./CommunitySettings"));
 import CommunityDashboard from "./CommunityDashboard";
 import AccountSettings from "./AccountSettings";
@@ -340,7 +340,7 @@ export default function PlatformShell({ user, onSignOut }) {
             <GroupManager workspace={compatibility} community={community} />
           )}
           {view === "Messages" && (
-            <CommunityMessages key={`${community.id}-${destination.conversationId || "inbox"}`} initialConversationId={destination.conversationId} community={community} manager={manager} onManageAccess={manager ? () => open(community, "Members") : undefined} />
+            <CommunityMessages key={`${community.id}-${destination.conversationId || destination.messageSpace || "community"}-${destination.groupId || "all"}`} initialConversationId={destination.conversationId} initialSpace={destination.messageSpace} initialGroupId={destination.groupId} community={community} manager={manager} onManageGroups={manager ? () => open(community, "Groups") : undefined} onManageAccess={manager ? () => open(community, "Members") : undefined} />
           )}
           {view === "Activities" && (
             <Activities key={`${community.id}-${destination.activityTab || "events"}-${destination.itemId || "all"}`} community={community} manager={manager} initialTab={destination.activityTab} focusId={destination.itemId} />

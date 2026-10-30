@@ -788,6 +788,132 @@ test("community upgrade: migrations, scoped authority, invitations, inboxes, eve
       assert.equal(await scalar("select phone from public.members where community_id=$1 and full_name='Valid phone'", [registrationCommunity]), "0201234567");
     });
     await login(owner);
+    const sharedCommunity = await rpc("em_create_community", ["Shared community", "", true]);
+    const sharedToken = (await rpc("em_registration_link", [sharedCommunity, "rotate"])).token;
+    await db.exec("reset role");
+    const sharedWorkspace = await scalar("select workspace_id from public.communities where id=$1", [sharedCommunity]);
+    const sharedGroup = (await db.query("insert into public.groups(workspace_id,community_id,name) values($1,$2,'Shared group') returning id", [sharedWorkspace, sharedCommunity])).rows[0].id;
+    const legacyShared = randomUUID(), legacyPrivate = randomUUID(), legacyGroupPost = randomUUID();
+    for (const [id, audience, ids] of [[legacyShared, "community", []], [legacyPrivate, "members", []], [legacyGroupPost,"groups",[sharedGroup]]]) {
+      await db.query("insert into public.em_messages(id,workspace_id,community_id,created_by,subject,body,channels,recipient_type,recipient_ids,audience_type,audience_ids,status) values($1,$2,$3,$4,'Old subject',$5,array['in_app'],'community',array[$3::uuid],$6,$7,'published')", [id,sharedWorkspace,sharedCommunity,owner,audience === "community" ? "Old shared announcement" : audience === "groups" ? "Old group announcement" : "Old private message",audience,ids]);
+    }
+    await db.exec(fs.readFileSync(new URL("../supabase/review/070_shared_communication.sql", import.meta.url), "utf8"));
+    const earlyReader = randomUUID(), lateReader = randomUUID();
+    for (const [id,email] of [[earlyReader,"early-shared@example.test"],[lateReader,"late-shared@example.test"]]) await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())",[id,email]);
+    let sharedRoot, groupRoot, earlyMember, lateMember;
+    await t.test("shared migration imports published community broadcasts but never private audiences", async () => {
+      assert.equal(await scalar("select count(*) from public.em_shared_messages where legacy_message_id=$1",[legacyShared]),1);
+      assert.equal(await scalar("select count(*) from public.em_shared_messages where legacy_message_id=$1",[legacyPrivate]),0);
+      assert.equal(await scalar("select count(*) from public.em_shared_messages where legacy_message_id=$1 and group_id=$2",[legacyGroupPost,sharedGroup]),1);
+      await db.exec("set role anon");
+      await assert.rejects(rpc("em_shared_channels",[sharedCommunity]),/permission denied/);
+      await login(owner);
+      sharedRoot = await rpc("em_shared_post",[sharedCommunity,null,"Announcement","Persistent community history",null]);
+      groupRoot = await rpc("em_shared_post",[sharedCommunity,sharedGroup,"Group update","Persistent group history",null]);
+    });
+    await t.test("new community members see history posted before they registered", async () => {
+      await login(earlyReader);
+      await rpc("em_register_member",[sharedToken,"Early reader"]);
+      const history = await rpc("em_shared_thread",[sharedCommunity,null,null,null]);
+      assert.ok(history.items.some((item)=>item.id===sharedRoot));
+      assert.ok(history.items.some((item)=>item.body==="Old shared announcement"));
+      assert.ok(!JSON.stringify(history).includes("Old private message"));
+      assert.equal(history.can_reply,false);
+      await assert.rejects(rpc("em_shared_post",[sharedCommunity,null,"","Unauthorized new post",null]),/Not authorized/);
+      await assert.rejects(rpc("em_shared_post",[sharedCommunity,null,"","Unauthorized reply",sharedRoot]),/Not authorized/);
+      await db.exec("reset role");
+      earlyMember=await scalar("select member_id from public.em_member_access where user_id=$1",[earlyReader]);
+    });
+    await t.test("group history follows current membership, including members added later", async () => {
+      await login(earlyReader);
+      assert.deepEqual((await rpc("em_shared_channels",[sharedCommunity])).groups,[]);
+      await assert.rejects(rpc("em_shared_thread",[sharedCommunity,sharedGroup,null,null]),/Not authorized/);
+      await db.exec("reset role");
+      await db.query("insert into public.group_members(workspace_id,group_id,member_id) values($1,$2,$3)",[sharedWorkspace,sharedGroup,earlyMember]);
+      await login(earlyReader);
+      assert.ok((await rpc("em_shared_thread",[sharedCommunity,sharedGroup,null,null])).items.some((item)=>item.id===groupRoot));
+      await login(lateReader);
+      await rpc("em_register_member",[sharedToken,"Late reader"]);
+      assert.ok((await rpc("em_shared_thread",[sharedCommunity,null,null,null])).items.some((item)=>item.id===sharedRoot));
+      assert.deepEqual((await rpc("em_shared_channels",[sharedCommunity])).groups,[]);
+      await db.exec("reset role");
+      lateMember=await scalar("select member_id from public.em_member_access where user_id=$1",[lateReader]);
+    });
+    await t.test("leaders grant shared replies while cross-channel and cross-community posts remain denied", async () => {
+      await login(owner);
+      const settings=await rpc("em_get_community_settings",[sharedCommunity]);
+      await rpc("em_set_community_settings",[sharedWorkspace,sharedCommunity,{...settings,can_reply:true}]);
+      await rpc("em_change_member_access",[earlyMember,"permissions",{view_info:true,view_announcements:true,can_reply:true}]);
+      await login(earlyReader);
+      await rpc("em_shared_post",[sharedCommunity,null,"","Shared reply",sharedRoot]);
+      await rpc("em_shared_post",[sharedCommunity,sharedGroup,"","Group reply",groupRoot]);
+      await assert.rejects(rpc("em_shared_post",[sharedCommunity,sharedGroup,"","Wrong channel",sharedRoot]),/Reply must belong/);
+      await assert.rejects(rpc("em_shared_thread",[registrationCommunity,null,null,null]),/Not authorized/);
+      await login(lateReader);
+      assert.ok((await rpc("em_shared_thread",[sharedCommunity,null,null,null])).items.some((item)=>item.body==="Shared reply"));
+      await assert.rejects(rpc("em_shared_thread",[sharedCommunity,sharedGroup,null,null]),/Not authorized/);
+    });
+    await t.test("activity announcements use shared community/group channels while individual audiences stay private", async () => {
+      await login(owner);
+      const communityPoll = await rpc("em_save_poll",[sharedCommunity,null,{question:"Community shared poll",options:["Yes","No"],status:"published",audience:"community",audience_ids:[]}]);
+      await rpc("em_announce_activity",["poll",communityPoll]);
+      const groupPoll = await rpc("em_save_poll",[sharedCommunity,null,{question:"Group shared poll",options:["Yes","No"],status:"published",audience:"groups",audience_ids:[sharedGroup]}]);
+      await rpc("em_announce_activity",["poll",groupPoll]);
+      const privatePoll = await rpc("em_save_poll",[sharedCommunity,null,{question:"Private selected poll",options:["Yes","No"],status:"published",audience:"members",audience_ids:[lateMember]}]);
+      await rpc("em_announce_activity",["poll",privatePoll]);
+      await login(earlyReader);
+      assert.ok((await rpc("em_shared_thread",[sharedCommunity,null,null,null])).items.some((item)=>item.subject==="Community shared poll"));
+      assert.ok((await rpc("em_shared_thread",[sharedCommunity,sharedGroup,null,null])).items.some((item)=>item.subject==="Group shared poll"));
+      await login(lateReader);
+      assert.ok(!(await rpc("em_shared_thread",[sharedCommunity,null,null,null])).items.some((item)=>item.subject==="Group shared poll"));
+      await db.exec("reset role");
+      assert.equal(await scalar("select count(*) from public.em_shared_messages where subject='Private selected poll'"),0);
+    });
+    await t.test("shared unread counts are account-scoped and raw tables remain hidden", async () => {
+      await login(lateReader);
+      const before=await rpc("em_shared_channels",[sharedCommunity]);
+      assert.ok(before.community.unread>0);
+      const thread=await rpc("em_shared_thread",[sharedCommunity,null,null,null]);
+      await rpc("em_shared_mark_read",[sharedCommunity,null,thread.as_of]);
+      assert.equal((await rpc("em_shared_channels",[sharedCommunity])).community.unread,0);
+      await login(earlyReader);
+      assert.ok((await rpc("em_shared_channels",[sharedCommunity])).community.unread>0);
+      await assert.rejects(db.query("select * from public.em_shared_messages"),/permission denied/);
+      await assert.rejects(db.query("select * from public.em_shared_reads"),/permission denied/);
+    });
+    await t.test("shared history pagination has no duplicates and access removal blocks subsequent reads", async () => {
+      await login(owner);
+      for(let n=0;n<43;n++) await rpc("em_shared_post",[sharedCommunity,null,"","History "+n,null]);
+      await login(lateReader);
+      const first=await rpc("em_shared_thread",[sharedCommunity,null,null,null]);
+      assert.equal(first.items.length,40);assert.equal(first.has_more,true);
+      const older=await rpc("em_shared_thread",[sharedCommunity,null,first.cursor.created_at,first.cursor.id]);
+      assert.ok(older.items.length>0);
+      assert.ok(!older.items.some((item)=>first.items.some((x)=>x.id===item.id)));
+      await db.exec("reset role");
+      await db.query("delete from public.group_members where member_id=$1 and group_id=$2",[earlyMember,sharedGroup]);
+      await login(earlyReader);
+      await assert.rejects(rpc("em_shared_thread",[sharedCommunity,sharedGroup,null,null]),/Not authorized/);
+      await login(owner);await rpc("em_change_member_access",[lateMember,"revoke",{}]);
+      await login(lateReader);await assert.rejects(rpc("em_shared_thread",[sharedCommunity,null,null,null]),/Not authorized/);
+    });
+    await t.test("shared channels reject unverified identities even with a linked access row", async () => {
+      const unverifiedShared = randomUUID();
+      await db.exec("reset role");
+      await db.query("insert into auth.users(id,email) values($1,'unverified-shared@example.test')",[unverifiedShared]);
+      const unverifiedMember = (await db.query("insert into public.members(workspace_id,community_id,full_name) values($1,$2,'Unverified shared') returning id",[sharedWorkspace,sharedCommunity])).rows[0].id;
+      await db.query("insert into public.em_member_access(member_id,workspace_id,community_id,user_id,status,view_announcements) values($1,$2,$3,$4,'granted',true)",[unverifiedMember,sharedWorkspace,sharedCommunity,unverifiedShared]);
+      await login(unverifiedShared);await assert.rejects(rpc("em_shared_channels",[sharedCommunity]),/Not authorized/);
+    });
+    await t.test("disabled portals and archived groups remain inaccessible to members", async () => {
+      await db.exec("reset role");
+      await db.query("insert into public.group_members(workspace_id,group_id,member_id) values($1,$2,$3)",[sharedWorkspace,sharedGroup,earlyMember]);
+      await login(owner);await rpc("em_archive_group",[sharedGroup]);
+      await login(earlyReader);await assert.rejects(rpc("em_shared_thread",[sharedCommunity,sharedGroup,null,null]),/Not authorized/);
+      await login(owner);await rpc("em_update_community",[sharedCommunity,"Shared community","",false]);
+      await login(earlyReader);await assert.rejects(rpc("em_shared_thread",[sharedCommunity,null,null,null]),/Not authorized/);
+    });
+    await login(owner);
     assert.equal(
       await scalar("select count(*) from public.members where id=$1", [m]),
       1,
