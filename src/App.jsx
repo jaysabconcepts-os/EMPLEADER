@@ -130,7 +130,7 @@ function Icon({ name, size = 20 }) {
 ========================================= */
 
 const primaryNavigation = [
-  { id: "members", label: "Members", icon: "members" },
+  { id: "home", label: "Dashboard", icon: "home" },
   {
     id: "communities",
     label: "Communities",
@@ -141,7 +141,6 @@ const primaryNavigation = [
 ];
 
 const secondaryNavigation = [
-  { id: "home", label: "Dashboard", icon: "home" },
   { id: "reports", label: "Reports", icon: "chart" },
   {
     id: "settings",
@@ -1131,11 +1130,12 @@ function NavButton({ item, mobile = false, activePage, navigate }) {
     const isActive =
       activePage === item.id ||
       (item.id === "communities" &&
-        activePage === "community-details");
+        ["community-details", "members"].includes(activePage));
 
     return (
       <button
         type="button"
+        aria-current={isActive ? "page" : undefined}
         className={[
           "nav-item",
           isActive ? "active" : "",
@@ -1260,6 +1260,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
   const allNavigation = [
     ...primaryNavigation,
     ...secondaryNavigation,
+    { id: "members", label: "Members", icon: "members" },
   ];
 
   const currentPage = allNavigation.find(
