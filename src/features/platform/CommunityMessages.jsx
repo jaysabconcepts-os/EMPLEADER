@@ -164,7 +164,7 @@ export default function CommunityMessages({ community, manager, onManageAccess }
               }}
             >
               <span>
-                <strong>{c.member_name}</strong>
+                <strong>{manager ? c.member_name : community.name}</strong>
                 <small>{c.preview || "Open conversation"}</small>
               </span>
               {c.unread > 0 && <span className="unread-count">{c.unread}</span>}
@@ -174,10 +174,11 @@ export default function CommunityMessages({ community, manager, onManageAccess }
         <div className="message-composer">
           {conversation ? (
             <>
-              <h2>{conversation.member_name}</h2>
+              <h2>{manager ? conversation.member_name : community.name}</h2>
               <ConversationThread
                 key={conversation.id}
                 conversationId={conversation.id}
+                communityName={community.name}
                 revision={revision}
               />
               {conversation.can_reply ? (

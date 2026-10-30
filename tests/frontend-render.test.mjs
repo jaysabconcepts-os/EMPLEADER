@@ -106,6 +106,8 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     const deliveredHome = renderToStaticMarkup(React.createElement(MemberDashboard, { ...memberProps, home: { data: { messages: [{ id: "one", preview: "Your personal update", community: { id: "c", name: "My community" } }], events: [], polls: [], error: "" }, reload: () => {} } }));
     assert.match(deliveredHome, /Messages for you/);
     assert.match(deliveredHome, /Your personal update/);
+    assert.match(deliveredHome, /My community/);
+    assert.ok(!deliveredHome.includes("Community team"));
     assert.ok(!deliveredHome.includes("Have your say"));
     const { default: MemberMessages } = await server.ssrLoadModule("/src/features/platform/CommunityMessages.jsx");
     const memberMessages = renderToStaticMarkup(React.createElement(MemberMessages, { community, manager: false }));

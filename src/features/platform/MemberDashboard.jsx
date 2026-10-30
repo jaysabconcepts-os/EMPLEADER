@@ -14,7 +14,7 @@ export default function MemberDashboard({ profile, home, selected, onOpen, onMes
     {!!data?.messages.length && <section className="platform-card">
       <h2>Messages for you</h2>
       {data.messages.slice(0, 6).map((m) => <button className="platform-list-row" key={`${m.community.id}-${m.id}`} onClick={() => onOpen(m.community, "Messages")}>
-        <strong>{m.member_name || "Community team"}{Number(m.unread) > 0 && <span className="member-unread">{m.unread} unread</span>}</strong><span>{m.preview}</span><small>{m.community.name !== "Your community" ? m.community.name : "Your inbox"}</small>
+        <strong>{m.community.name}{Number(m.unread) > 0 && <span className="member-unread">{m.unread} unread</span>}</strong><span>{m.preview}</span><small>{m.community.name !== "Your community" ? m.community.name : "Your inbox"}</small>
       </button>)}
     </section>}
     {!!data?.events.length && <section className="platform-card"><h2>Your upcoming activities</h2>
