@@ -357,13 +357,13 @@ export default function GroupManager({ community, workspace }) {
   return (
     <section className="em-groups">
       <style>{`
-        .em-groups{color:#1d1d1f;width:100%}
+        .em-groups{color:var(--account-text,#1d1d1f);width:100%}
         .em-groups *{box-sizing:border-box}
         .em-groups h2{font-size:21px;margin:0 0 8px}
-        .em-groups p{color:#86868b;font-size:14px;line-height:1.6}
+        .em-groups p{color:var(--account-muted,#86868b);font-size:14px;line-height:1.6}
         .em-groups input,.em-groups textarea{
-          width:100%;padding:13px;border:1px solid #e5e5ea;
-          border-radius:11px;background:#f9f9fb;font:inherit;
+          width:100%;padding:13px;border:1px solid var(--account-line,#e5e5ea);
+          border-radius:11px;background:var(--account-field,#f9f9fb);font:inherit;
           margin-bottom:12px
         }
         .em-groups button{cursor:pointer;font:inherit}
@@ -375,21 +375,21 @@ export default function GroupManager({ community, workspace }) {
         .em-groups-list{display:grid;gap:10px;margin:22px 0}
         .em-groups-item{
           width:100%;text-align:left;padding:17px;
-          border:1px solid #e5e5ea;background:white;border-radius:13px
+          border:1px solid var(--account-line,#e5e5ea);background:var(--account-surface,white);border-radius:13px
         }
         .em-groups-item.active{
-          border-color:#007aff;background:#f4f9ff
+          border-color:#007aff;background:var(--account-selected,#f4f9ff)
         }
         .em-groups-item strong{display:block;margin-bottom:6px}
-        .em-groups-item small{color:#86868b}
+        .em-groups-item small{color:var(--account-muted,#86868b)}
         .em-groups-panel{
-          border-top:1px solid #e5e5ea;
+          border-top:1px solid var(--account-line,#e5e5ea);
           padding-top:22px;margin-top:22px
         }
         .em-groups-person{
           display:flex;justify-content:space-between;
           align-items:center;gap:15px;padding:13px 0;
-          border-bottom:1px solid #f0f0f2
+          border-bottom:1px solid var(--account-line,#f0f0f2)
         }
         .em-groups-person strong{font-size:14px}
         .em-groups-actions{display:flex;gap:15px;flex-wrap:wrap}
@@ -398,11 +398,11 @@ export default function GroupManager({ community, workspace }) {
         }
         .em-groups-actions input{width:auto;margin:0}
         .em-groups-danger{
-          background:#fff0ef;color:#d92d20;border:0;
+          background:var(--account-danger-bg,#fff0ef);color:var(--account-danger-text,#d92d20);border:0;
           padding:11px 15px;border-radius:10px;margin-top:20px
         }
         .em-groups-error{
-          background:#fff1f0;color:#d92d20;
+          background:var(--account-danger-bg,#fff1f0);color:var(--account-danger-text,#d92d20);
           padding:12px;border-radius:10px;margin:15px 0;
           font-size:13px
         }

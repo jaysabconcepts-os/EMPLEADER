@@ -3,16 +3,20 @@ import { call } from "../messaging/api";
 import { isManager } from "./model.mjs";
 import { useReload } from "./hooks";
 import ProfileEditor from "./ProfileEditor";
+import DashboardStat from "./DashboardStat";
+import { statDestination } from "./dashboardNavigation.mjs";
 export default function CommunityDashboard({
   profile,
   communities,
   selected,
   onOpen,
   onProfileSaved,
+  onBrowseCommunities,
 }) {
   const [data, setData] = useState(null),
     [error, setError] = useState("");
   const [revision, reload] = useReload();
+  const [chooser, setChooser] = useState(null);
   useEffect(() => {
     let active = true;
     const targets = selected ? [selected] : communities;
@@ -106,6 +110,12 @@ export default function CommunityDashboard({
     summaries.length ===
     (selected ? [selected] : communities).filter((c) => isManager(c.role))
       .length;
+  function openStat(label) {
+    if (label === "Communities" && onBrowseCommunities) { onBrowseCommunities(); return; }
+    const { candidates, target, options } = statDestination(label, communities, summaries, polls);
+    if (candidates.length === 1) onOpen(candidates[0], target, options);
+    else if (candidates.length) setChooser({ label, candidates, target, options });
+  }
   return (
     <section className="platform-dashboard">
       <div className="welcome-section">
@@ -144,13 +154,14 @@ export default function CommunityDashboard({
           ],
           ["Active polls", data ? polls.length : "…"],
         ].map(([label, value]) => (
-          <article className="overview-stat" key={label}>
-            <span>{label}</span>
-            <strong>{value}</strong>
-            <small>Within your accessible communities</small>
-          </article>
+          <DashboardStat key={label} label={label} value={value} onOpen={() => openStat(label)} />
         ))}
       </div>
+      {chooser && <section className="platform-card" aria-label={`Choose a community for ${chooser.label}`}>
+        <h2>{chooser.label}: choose a community</h2>
+        {chooser.candidates.map((c) => <button key={c.id} className="platform-list-row" onClick={() => { onOpen(c, chooser.target, chooser.options); setChooser(null); }}>{c.name} →</button>)}
+        <button onClick={() => setChooser(null)}>Cancel</button>
+      </section>}
       <div className="platform-columns">
         <section className="platform-card">
           <h2>Upcoming events</h2>
@@ -158,7 +169,7 @@ export default function CommunityDashboard({
             <button
               className="platform-list-row"
               key={e.id}
-              onClick={() => onOpen(e.community, "Activities")}
+              onClick={() => onOpen(e.community, "Activities", { activityTab: "events", itemId: e.id })}
             >
               <strong>{e.title}</strong>
               <small>
@@ -174,7 +185,7 @@ export default function CommunityDashboard({
             <button
               className="platform-list-row"
               key={p.id}
-              onClick={() => onOpen(p.community, "Activities")}
+              onClick={() => onOpen(p.community, "Activities", { activityTab: "polls", itemId: p.id })}
             >
               <strong>{p.question}</strong>
               <small>{p.community.name}</small>
@@ -188,7 +199,7 @@ export default function CommunityDashboard({
             <button
               className="platform-list-row"
               key={m.id}
-              onClick={() => onOpen(m.community, "Messages")}
+              onClick={() => onOpen(m.community, "Messages", { conversationId: m.id })}
             >
               <strong>{m.community.name}</strong>
               <small>{m.preview || "No messages yet"}</small>
@@ -199,12 +210,16 @@ export default function CommunityDashboard({
         <section className="platform-card">
           <h2>Recent activities</h2>
           {activity.slice(0, 8).map((a) => (
-            <div className="platform-list-row" key={a.id}>
+            <button className="platform-list-row" key={a.id} onClick={() => {
+              const action = a.action.toLowerCase();
+              const target = /group/.test(action) ? "Groups" : /member|access|invit/.test(action) ? "Members" : /message|reply/.test(action) ? "Messages" : /event|poll|rsvp|vote/.test(action) ? "Activities" : "Overview";
+              onOpen(a.community, target, /poll|vote/.test(action) ? { activityTab: "polls" } : {});
+            }}>
               <strong>{a.action.replaceAll("_", " ")}</strong>
               <small>
                 {a.community.name} · {new Date(a.created_at).toLocaleString()}
               </small>
-            </div>
+            </button>
           ))}
           {data && !activity.length && <p>No recent activity available.</p>}
         </section>

@@ -15,9 +15,9 @@ const empty = () => ({
   ids: [],
   scheduledAt: "",
 });
-export default function CommunityMessages({ community, manager, onManageAccess }) {
+export default function CommunityMessages({ community, manager, onManageAccess, initialConversationId = "" }) {
   const [data, setData] = useState(null),
-    [selected, setSelected] = useState(""),
+    [selected, setSelected] = useState(initialConversationId),
     [draft, setDraft] = useState(empty),
     [reply, setReply] = useState(""),
     [busy, setBusy] = useState(false),

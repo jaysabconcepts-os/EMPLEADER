@@ -15,6 +15,9 @@ const Activities = lazy(() => import("./Activities"));
 const CommunityMessages = lazy(() => import("./CommunityMessages"));
 const CommunitySettings = lazy(() => import("./CommunitySettings"));
 import CommunityDashboard from "./CommunityDashboard";
+import AccountSettings from "./AccountSettings";
+import CommunityHeader from "./CommunityHeader";
+import { readTheme, saveTheme } from "./appearance.mjs";
 import MemberDashboard from "./MemberDashboard";
 import { useMemberHome } from "./useMemberHome";
 import { memberNavigation } from "./memberHome.mjs";
@@ -40,8 +43,14 @@ export default function PlatformShell({ user, onSignOut }) {
     [revision, setRevision] = useState(0),
     [selected, setSelected] = useState(() => savedCommunity(user.id)),
     [page, setPage] = useState("Dashboard"),
+    [theme, setTheme] = useState(() => readTheme({ getItem: (key) => localStorage.getItem(key) }, user.id)),
+    [density, setDensity] = useState(() => {
+      try { return localStorage.getItem(`empleader_density_${user.id}`) === "compact" ? "compact" : "comfortable"; }
+      catch { return "comfortable"; }
+    }),
     [communitySearch, setCommunitySearch] = useState(""),
     [tab, setTab] = useState("Overview"),
+    [destination, setDestination] = useState({}),
     [modal, setModal] = useState(false),
     [creating, setCreating] = useState(false),
     [form, setForm] = useState({ name: "", description: "", portal: true }),
@@ -123,18 +132,28 @@ export default function PlatformShell({ user, onSignOut }) {
     ? { id: community.workspace_id, name: community.name }
     : null;
   const membersChanged = useCallback(() => {}, []);
+  function changeTheme(value) {
+    setTheme(saveTheme({ setItem: (key, next) => localStorage.setItem(key, next) }, user.id, value));
+  }
+  function changeDensity(value) {
+    const next = value === "compact" ? "compact" : "comfortable";
+    setDensity(next);
+    try { localStorage.setItem(`empleader_density_${user.id}`, next); } catch { /* Device storage is optional. */ }
+  }
   function select(id) {
     setSelected(id);
     setTab("Overview");
+    setDestination({});
     try {
       localStorage.setItem(`empleader_community_${user.id}`, id);
     } catch {
       /* Selection still works when browser storage is unavailable. */
     }
   }
-  function open(c, target = "Overview") {
+  function open(c, target = "Overview", options = {}) {
     select(c.id);
     setTab(target);
+    setDestination(options);
     setPage("Communities");
   }
   async function create(event) {
@@ -197,9 +216,11 @@ export default function PlatformShell({ user, onSignOut }) {
     : ["Overview", "Messages", ...(hasActivities ? ["Activities"] : [])];
   const dashboard = memberView
     ? <MemberDashboard profile={context.profile} home={memberHome} selected={community} onMessages={() => setPage("Messages")} onOpen={open} onProfileSaved={refresh} />
-    : <CommunityDashboard profile={context.profile} communities={communities.filter((c) => isManager(c.role))} selected={community} onOpen={open} onProfileSaved={refresh} />;
+    : <CommunityDashboard profile={context.profile} communities={communities.filter((c) => isManager(c.role))} selected={community} onOpen={open} onBrowseCommunities={() => { select(""); setPage("Communities"); }} onProfileSaved={refresh} />;
   let content;
-  if (page === "Dashboard" || memberView && (page === "Activities" && !hasActivities))
+  if (page === "Profile")
+    content = <AccountSettings profile={context.profile} communities={communities} density={density} onDensityChange={changeDensity} theme={theme} onThemeChange={changeTheme} onSaved={refresh} onOpen={open} onSignOut={signOut} />;
+  else if (page === "Dashboard" || memberView && (page === "Activities" && !hasActivities))
     content = dashboard;
   else if (page === "Communities" && !community)
     content = (
@@ -319,10 +340,10 @@ export default function PlatformShell({ user, onSignOut }) {
             <GroupManager workspace={compatibility} community={community} />
           )}
           {view === "Messages" && (
-            <CommunityMessages community={community} manager={manager} onManageAccess={manager ? () => open(community, "Members") : undefined} />
+            <CommunityMessages key={`${community.id}-${destination.conversationId || "inbox"}`} initialConversationId={destination.conversationId} community={community} manager={manager} onManageAccess={manager ? () => open(community, "Members") : undefined} />
           )}
           {view === "Activities" && (
-            <Activities community={community} manager={manager} />
+            <Activities key={`${community.id}-${destination.activityTab || "events"}-${destination.itemId || "all"}`} community={community} manager={manager} initialTab={destination.activityTab} focusId={destination.itemId} />
           )}
           {view === "Settings" && manager && (
             <CommunitySettings
@@ -337,7 +358,7 @@ export default function PlatformShell({ user, onSignOut }) {
   }
   return (
     <AccessContext.Provider value={access}>
-      <div className="app-shell community-platform">
+      <div className="app-shell community-platform" data-density={density} data-theme={theme}>
         <a className="platform-skip-link" href="#main-content">Skip to content</a>
         <aside className="sidebar">
           <div className="sidebar-top">
@@ -365,49 +386,15 @@ export default function PlatformShell({ user, onSignOut }) {
             </nav>
           </div>
           <footer className="sidebar-footer">
-            <div className="profile-details">
-              <strong>{context.profile.name || user.email}</strong>
-              <span>{user.email}</span>
-              <button className="text-button" onClick={signOut}>
-                Sign out
-              </button>
-            </div>
+            <button className={`sidebar-profile-button ${page === "Profile" ? "active" : ""}`} onClick={() => setPage("Profile")} aria-current={page === "Profile" ? "page" : undefined} aria-label="Open your profile and settings">
+              <span className="account-avatar" aria-hidden="true">{(context.profile.name || user.email || "U").slice(0, 1).toUpperCase()}</span>
+              <span className="profile-details"><strong>{context.profile.name || user.email}</strong><span>Profile &amp; settings</span></span>
+              <span aria-hidden="true">↗</span>
+            </button>
           </footer>
         </aside>
         <div className="main-layout">
-          <header className="topbar">
-            <button
-              className="mobile-brand"
-              onClick={() => setPage("Dashboard")}
-            >
-              EMPLEADER
-            </button>
-            <div className="desktop-breadcrumb">
-              {page}
-              {community && ` / ${community.name}`}
-            </div>
-            <div className="topbar-actions">
-              <label className="community-switcher">
-                Community
-                <select
-                  aria-label="Selected community"
-                  value={community?.id || ""}
-                  onChange={(e) => select(e.target.value)}
-                >
-                  <option value="">All Communities</option>
-                  {communities.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {canCreateCommunity && <button onClick={() => setModal(true)} className="primary-button">
-                ＋ Create community
-              </button>}
-              <button onClick={signOut}>Sign out</button>
-            </div>
-          </header>
+          <CommunityHeader page={page} community={community} communities={communities} canCreate={canCreateCommunity} creating={modal} onSelect={select} onCreate={() => setModal(true)} onSignOut={signOut} />
           <main className="main-content" id="main-content" tabIndex={-1}>
             {error && (
               <p role="alert" className="message-error">
@@ -433,6 +420,7 @@ export default function PlatformShell({ user, onSignOut }) {
               <span>{item}</span>
             </button>
           ))}
+          <button className={`nav-item ${page === "Profile" ? "active" : ""}`} aria-current={page === "Profile" ? "page" : undefined} onClick={() => setPage("Profile")}><PlatformIcon name="Profile" /><span>Profile</span></button>
         </nav>
         {modal && (
           <div className="platform-modal-overlay">

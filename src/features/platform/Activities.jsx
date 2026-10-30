@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { call } from "../messaging/api";
 import { useAudience, useReload } from "./hooks";
 import { localDateTime } from "./model.mjs";
@@ -25,8 +25,8 @@ const pollDraft = () => ({
   audience_ids: [],
   status: "draft",
 });
-export default function Activities({ community, manager }) {
-  const [tab, setTab] = useState("events"),
+export default function Activities({ community, manager, initialTab = "events", focusId }) {
+  const [tab, setTab] = useState(initialTab === "polls" ? "polls" : "events"),
     [data, setData] = useState(null),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -34,6 +34,12 @@ export default function Activities({ community, manager }) {
     [form, setForm] = useState(null);
   const [revision, reload] = useReload();
   const audience = useAudience(community.id, manager);
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!data || !focusId || focused.current) return;
+    const item = document.getElementById(`activity-${focusId}`);
+    if (item) { focused.current = true; item.focus({ preventScroll: true }); item.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" }); }
+  }, [data, focusId]);
   useEffect(() => {
     let active = true;
     const load = () =>
@@ -336,7 +342,7 @@ export default function Activities({ community, manager }) {
       <div className="activity-cards">
         {tab === "events"
           ? data?.events.map((item) => (
-              <article key={item.id} className="platform-card">
+              <article key={item.id} id={`activity-${item.id}`} tabIndex={-1} className="platform-card">
                 <span className="access-badge">{item.status}</span>
                 <h2>{item.title}</h2>
                 <p>{item.description}</p>
@@ -422,7 +428,7 @@ export default function Activities({ community, manager }) {
                 (item.closes_at && new Date(item.closes_at) <= new Date());
               const total = item.options.reduce((n, o) => n + o.votes, 0);
               return (
-                <article className="platform-card" key={item.id}>
+                <article className="platform-card" key={item.id} id={`activity-${item.id}`} tabIndex={-1}>
                   <span className="access-badge">
                     {closed && item.status === "published"
                       ? "Closed"

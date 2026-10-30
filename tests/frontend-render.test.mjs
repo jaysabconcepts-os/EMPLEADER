@@ -115,6 +115,43 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     assert.match(memberMessages, /Your inbox/);
     assert.ok(!memberMessages.includes("Compose message"));
     assert.ok(!memberMessages.includes("New message"));
+    const { default: DashboardStat } = await server.ssrLoadModule("/src/features/platform/DashboardStat.jsx");
+    const populatedStat = renderToStaticMarkup(React.createElement(DashboardStat, { label: "Members", value: 3, onOpen: () => {} }));
+    assert.match(populatedStat, /<button/);
+    assert.match(populatedStat, /View members/);
+    for (const value of [0, "—", "…"]) {
+      const emptyStat = renderToStaticMarkup(React.createElement(DashboardStat, { label: "Members", value, onOpen: () => {} }));
+      assert.ok(!emptyStat.includes("<button"));
+    }
+    const { default: PollScreen } = await server.ssrLoadModule("/src/features/platform/Activities.jsx");
+    const pollView = renderToStaticMarkup(React.createElement(PollScreen, { community, manager: true, initialTab: "polls" }));
+    assert.match(pollView, /aria-selected="true">Polls/);
+    const { default: AccountSettings } = await server.ssrLoadModule("/src/features/platform/AccountSettings.jsx");
+    const accountProps = { profile: { name: "Account user", email: "user@example.test" }, density: "comfortable", onDensityChange: () => {} };
+    const memberAccount = renderToStaticMarkup(React.createElement(AccountSettings, { ...accountProps, communities: [{ id: "member-community", name: "Member community", role: "member" }] }));
+    assert.match(memberAccount, /Profile &amp; settings/);
+    assert.match(memberAccount, /Display name/);
+    assert.match(memberAccount, /Layout density/);
+    assert.match(memberAccount, /Light mode/);
+    assert.match(memberAccount, /Dark mode/);
+    const darkAccount = renderToStaticMarkup(React.createElement(AccountSettings, { ...accountProps, communities: [], theme: "dark", onThemeChange: () => {} }));
+    assert.match(darkAccount, /value="dark" selected="">Dark mode/);
+    assert.match(memberAccount, /Send password reset link/);
+    assert.ok(!memberAccount.includes("Open settings"));
+    for (const role of ["owner", "administrator"]) {
+      const leaderAccount = renderToStaticMarkup(React.createElement(AccountSettings, { ...accountProps, communities: [{ id: "managed", name: "Managed community", role }, { id: "member", name: "Other community", role: "member" }] }));
+      assert.match(leaderAccount, /Managed community/);
+      assert.match(leaderAccount, /Open settings/);
+      assert.ok(!leaderAccount.includes("Other community"));
+    }
+    const { default: CommunityHeader } = await server.ssrLoadModule("/src/features/platform/CommunityHeader.jsx");
+    const mobileHeader = renderToStaticMarkup(React.createElement(CommunityHeader, { page: "Dashboard", community, communities: [community], canCreate: true, creating: false }));
+    assert.ok(!mobileHeader.includes("EMPLEADER"));
+    assert.match(mobileHeader, /aria-label="Create community"/);
+    assert.match(mobileHeader, /aria-haspopup="dialog"/);
+    assert.match(mobileHeader, /aria-label="Selected community"/);
+    const memberHeader = renderToStaticMarkup(React.createElement(CommunityHeader, { page: "Messages", community, communities: [community], canCreate: false }));
+    assert.ok(!memberHeader.includes("header-create-community"));
     const screenCases = [
       [
         "/src/features/platform/PlatformShell.jsx",

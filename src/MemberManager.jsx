@@ -515,7 +515,7 @@ export default function MemberManager({
     container: {
       width: "100%",
       minWidth: 0,
-      color: "#1d1d1f",
+      color: "var(--account-text, #1d1d1f)",
       fontFamily: "inherit",
     },
 
@@ -535,7 +535,7 @@ export default function MemberManager({
     },
 
     subtitle: {
-      color: "#86868b",
+      color: "var(--account-muted, #86868b)",
       fontSize: 13,
     },
 
@@ -551,8 +551,8 @@ export default function MemberManager({
     },
 
     secondaryButton: {
-      background: "#f2f2f7",
-      color: "#1d1d1f",
+      background: "var(--account-secondary, #f2f2f7)",
+      color: "var(--account-text, #1d1d1f)",
       border: "none",
       borderRadius: 11,
       padding: "12px 17px",
@@ -562,8 +562,8 @@ export default function MemberManager({
     },
 
     dangerButton: {
-      background: "#fff0ef",
-      color: "#d92d20",
+      background: "var(--account-danger-bg, #fff0ef)",
+      color: "var(--account-danger-text, #d92d20)",
       border: "none",
       borderRadius: 11,
       padding: "12px 17px",
@@ -576,9 +576,9 @@ export default function MemberManager({
       width: "100%",
       boxSizing: "border-box",
       padding: "13px 15px",
-      border: "1px solid #e5e5ea",
+      border: "1px solid var(--account-line, #e5e5ea)",
       borderRadius: 12,
-      background: "#f9f9fb",
+      background: "var(--account-field, #f9f9fb)",
       fontSize: 14,
       marginBottom: 18,
       outline: "none",
@@ -589,14 +589,14 @@ export default function MemberManager({
       gridTemplateColumns: memberColumns,
       gap: 12,
       padding: "0 12px 10px",
-      color: "#86868b",
+      color: "var(--account-muted, #86868b)",
       fontSize: 11,
       fontWeight: 700,
       textTransform: "uppercase",
     },
 
     list: {
-      border: "1px solid #e5e5ea",
+      border: "1px solid var(--account-line, #e5e5ea)",
       borderRadius: 15,
       overflow: "hidden",
     },
@@ -608,9 +608,9 @@ export default function MemberManager({
       gap: 12,
       width: "100%",
       padding: 14,
-      background: "#ffffff",
+      background: "var(--account-surface, #ffffff)",
       border: "none",
-      borderBottom: "1px solid #f0f0f2",
+      borderBottom: "1px solid var(--account-line, #f0f0f2)",
       textAlign: "left",
       cursor: "pointer",
       fontFamily: "inherit",
@@ -630,15 +630,15 @@ export default function MemberManager({
       borderRadius: 12,
       display: "grid",
       placeItems: "center",
-      background: "#e8f1ff",
-      color: "#007aff",
+      background: "var(--account-selected, #e8f1ff)",
+      color: "var(--account-accent, #007aff)",
       fontSize: 13,
       fontWeight: 700,
     },
 
     muted: {
       fontSize: 13,
-      color: "#6e6e73",
+      color: "var(--account-muted, #6e6e73)",
       overflowWrap: "anywhere",
     },
 
@@ -660,7 +660,7 @@ export default function MemberManager({
       maxHeight: "90vh",
       overflowY: "auto",
       boxSizing: "border-box",
-      background: "#ffffff",
+      background: "var(--account-surface, #ffffff)",
       borderRadius: 23,
       padding: 27,
       boxShadow: "0 24px 80px rgba(0,0,0,.16)",
@@ -679,7 +679,7 @@ export default function MemberManager({
       height: 34,
       border: "none",
       borderRadius: "50%",
-      background: "#f2f2f7",
+      background: "var(--account-secondary, #f2f2f7)",
       cursor: "pointer",
       fontSize: 20,
     },
@@ -699,10 +699,10 @@ export default function MemberManager({
     input: {
       width: "100%",
       boxSizing: "border-box",
-      border: "1px solid #e5e5ea",
+      border: "1px solid var(--account-line, #e5e5ea)",
       borderRadius: 11,
       padding: 12,
-      background: "#f9f9fb",
+      background: "var(--account-field, #f9f9fb)",
       fontSize: 14,
     },
 
@@ -716,14 +716,14 @@ export default function MemberManager({
 
     detail: {
       padding: 14,
-      border: "1px solid #eeeef1",
+      border: "1px solid var(--account-line, #eeeef1)",
       borderRadius: 12,
       minWidth: 0,
     },
 
     error: {
-      color: "#d92d20",
-      background: "#fff1f0",
+      color: "var(--account-danger-text, #d92d20)",
+      background: "var(--account-danger-bg, #fff1f0)",
       padding: 12,
       borderRadius: 10,
       marginBottom: 14,
@@ -799,7 +799,7 @@ export default function MemberManager({
             style={{
               padding: 35,
               textAlign: "center",
-              color: "#86868b",
+              color: "var(--account-muted, #86868b)",
             }}
           >
             {search
@@ -853,7 +853,7 @@ export default function MemberManager({
               <span
                 style={{
                   fontSize: 22,
-                  color: "#86868b",
+                  color: "var(--account-muted, #86868b)",
                 }}
               >
                 ›
