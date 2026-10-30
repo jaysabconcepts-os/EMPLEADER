@@ -93,3 +93,36 @@
   color: #2563eb;
   cursor: pointer;
 }
+/* Sign-in shares the workspace palette and control treatments. */
+.auth-page {
+  min-height: 100dvh; padding: 40px 20px;
+  background: radial-gradient(ellipse at 15% 15%, #dcefe8, transparent 52%),
+    radial-gradient(ellipse at 90% 85%, #e0eaf2, transparent 52%), #f3f6f8;
+}
+.auth-card {
+  max-width: 440px; padding: 44px; border: 1px solid #ffffff;
+  border-radius: 24px; box-shadow: 0 24px 80px #163c4b12;
+}
+.auth-logo {
+  background: linear-gradient(145deg, #25b89b, #087f75);
+  box-shadow: 0 8px 22px #087f7526; border-radius: 17px;
+}
+.auth-card h1 { color: #182c3b; font-size: 23px; letter-spacing: .04em; }
+.auth-card h2 { color: #182c3b; font-size: 25px; letter-spacing: -.035em; }
+.auth-subtitle { color: #596f7f; font-size: 14px; }
+.auth-card input {
+  min-width: 0; width: 100%; background: #f8fafb; color: #182c3b;
+  border-color: #dce5e9; border-radius: 11px;
+  transition: border-color .2s, box-shadow .2s;
+}
+.auth-card input:focus { border-color: #087f75; box-shadow: 0 0 0 4px #087f7510; }
+.auth-card form button { background: #087f75; border-radius: 11px; box-shadow: 0 4px 12px #087f7520; transition: background .2s; }
+.auth-card form button:hover:not(:disabled) { background: #06685f; }
+.auth-links { padding-top: 22px; border-top: 1px solid #e5ecef; }
+.auth-links button { color: #08776b; font-size: 13px; padding: 5px; }
+.auth-links button:hover { text-decoration: underline; }
+.auth-message { padding: 12px; background: #f1f7f5; border-radius: 10px; color: #365b50; line-height: 1.6; }
+@media (max-width: 480px) {
+  .auth-page { padding: 24px 16px; }
+  .auth-card { padding: 32px 24px; }
+}

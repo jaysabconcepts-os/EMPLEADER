@@ -1,18 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { readAll } from "./data/readAll.mjs";
+import { useAccess } from "./features/access/accessContext";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { supabase } from "./supabase";
-
-const GROUPS_KEY = "empleader_groups";
-const ROLES_KEY = "empleader_leadership_roles";
-const APPOINTMENTS_KEY = "empleader_leadership_appointments";
-
-function readStored(key) {
-  try {
-    const data = JSON.parse(localStorage.getItem(key) || "[]");
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
+import MemberAccess from "./features/access/MemberAccess";
+import { call } from "./features/messaging/api";
 
 function today() {
   const date = new Date();
@@ -68,9 +59,22 @@ export default function MemberManager({
   workspace,
   onMembersChanged,
 }) {
+  const { canManageRecords: canManage } = useAccess();
   const workspaceId = workspace?.id || community?.workspace_id;
 
   const [members, setMembers] = useState([]);
+  const [accessStatuses, setAccessStatuses] = useState({});
+  const [accessUnavailable, setAccessUnavailable] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const load = () => call("em_community_member_access", { p_community: community.id })
+      .then(data => { if (active) { setAccessStatuses(data); setAccessUnavailable(false); } })
+      .catch(() => { if (active) setAccessUnavailable(true); });
+    load();
+    window.addEventListener("empleader-access-changed", load);
+    window.addEventListener("empleader-members-changed", load);
+    return () => { active = false; window.removeEventListener("empleader-access-changed", load); window.removeEventListener("empleader-members-changed", load); };
+  }, [community.id]);
   const [groups, setGroups] = useState([]);
   const [roles, setRoles] = useState([]);
   const [appointments, setAppointments] = useState([]);
@@ -109,14 +113,14 @@ export default function MemberManager({
       }
 
       try {
-        const { data, error: loadError } = await supabase
+        const { data, error: loadError } = await readAll(supabase
           .from("members")
           .select(
             "id, community_id, full_name, email, phone, date_of_birth, date_joined"
           )
           .eq("workspace_id", workspaceId)
           .eq("community_id", community.id)
-          .order("full_name", { ascending: true });
+          .order("full_name", { ascending: true }));
 
         if (loadError) throw loadError;
         if (!active) return;
@@ -139,47 +143,32 @@ export default function MemberManager({
     return () => {
       active = false;
     };
-  }, [community?.id, workspaceId]);
+  }, [community?.id, workspaceId, onMembersChanged]);
 
   // ========================================
-  // TEMPORARY GROUP AND LEADERSHIP DISPLAY
-  // ========================================
-
+  // Read related records from the same backend as group/leadership management.
   useEffect(() => {
-    function refreshRelatedData() {
-      setGroups(readStored(GROUPS_KEY));
-      setRoles(readStored(ROLES_KEY));
-      setAppointments(readStored(APPOINTMENTS_KEY));
+    let active = true;
+    async function refreshRelatedData() {
+      const results = await Promise.all([
+        readAll(supabase.from('groups').select('id,name,community_id').eq('workspace_id', workspaceId).eq('community_id', community.id)),
+        readAll(supabase.from('group_members').select('id,group_id,member_id').eq('workspace_id', workspaceId)),
+        readAll(supabase.from('leadership_roles').select('id,name').eq('workspace_id', workspaceId)),
+        readAll(supabase.from('leadership_appointments').select('id,member_id,role_id,group_id,status').eq('workspace_id', workspaceId)),
+      ]);
+      if (!active) return;
+      const failed = results.find(result => result.error);
+      if (failed) { setGroups([]); setRoles([]); setAppointments([]); setError(failed.error.message); return; }
+      const [groupRows, memberships, roleRows, appointmentRows] = results.map(result => result.data);
+      setGroups(groupRows.map(group => ({ ...group, communityId: group.community_id, memberIds: memberships.filter(m => m.group_id === group.id).map(m => m.member_id) })));
+      setRoles(roleRows);
+      setAppointments(appointmentRows.map(a => ({ ...a, memberId: a.member_id, roleId: a.role_id, groupId: a.group_id })));
     }
-
     refreshRelatedData();
-
-    window.addEventListener(
-      "empleader-groups-changed",
-      refreshRelatedData
-    );
-
-    window.addEventListener(
-      "empleader-leadership-changed",
-      refreshRelatedData
-    );
-
-    window.addEventListener("storage", refreshRelatedData);
-
-    return () => {
-      window.removeEventListener(
-        "empleader-groups-changed",
-        refreshRelatedData
-      );
-
-      window.removeEventListener(
-        "empleader-leadership-changed",
-        refreshRelatedData
-      );
-
-      window.removeEventListener("storage", refreshRelatedData);
-    };
-  }, []);
+    window.addEventListener('empleader-groups-changed', refreshRelatedData);
+    window.addEventListener('empleader-leadership-changed', refreshRelatedData);
+    return () => { active = false; window.removeEventListener('empleader-groups-changed', refreshRelatedData); window.removeEventListener('empleader-leadership-changed', refreshRelatedData); };
+  }, [workspaceId, community.id]);
 
   const communityGroups = useMemo(() => {
     return groups.filter(
@@ -188,7 +177,7 @@ export default function MemberManager({
     );
   }, [groups, community.id]);
 
-  function getGroupNames(member) {
+  const getGroupNames = useCallback((member) => {
     const assigned = communityGroups.filter((group) =>
       (group.memberIds || []).includes(member.id)
     );
@@ -196,14 +185,12 @@ export default function MemberManager({
     return assigned.length
       ? assigned.map((group) => group.name).join(", ")
       : "No group";
-  }
+  }, [communityGroups]);
 
-  function getRoleNames(member) {
+  const getRoleNames = useCallback((member) => {
     const names = appointments
       .filter(
         (appointment) =>
-          String(appointment.communityId) ===
-            String(community.id) &&
           String(appointment.memberId) ===
             String(member.id) &&
           appointment.status === "active"
@@ -236,11 +223,7 @@ export default function MemberManager({
     });
 
     return [...new Set(names)].join(", ") || "No role";
-  }
-
-  // ========================================
-  // SEARCH MEMBERS
-  // ========================================
+  }, [appointments, roles, communityGroups]);
 
   const visibleMembers = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -265,9 +248,8 @@ export default function MemberManager({
   }, [
     members,
     search,
-    communityGroups,
-    roles,
-    appointments,
+    getGroupNames,
+    getRoleNames,
   ]);
 
   const selectedMember = members.find(
@@ -293,6 +275,7 @@ export default function MemberManager({
   // ========================================
 
   function startAdd() {
+    if (!canManage) return;
     setEditingId(null);
     setForm(emptyForm());
     setError("");
@@ -304,6 +287,7 @@ export default function MemberManager({
   // ========================================
 
   function startEdit(member) {
+    if (!canManage) return;
     setEditingId(member.id);
 
     setForm({
@@ -324,6 +308,7 @@ export default function MemberManager({
 
   async function saveMember(event) {
     event.preventDefault();
+    if (!canManage) return;
 
     if (saving) return;
 
@@ -423,6 +408,7 @@ export default function MemberManager({
   // ========================================
 
   async function deleteMember(member) {
+    if (!canManage) return;
     if (saving) return;
 
     const confirmed = window.confirm(
@@ -457,7 +443,9 @@ export default function MemberManager({
 
       setSelectedId(null);
     } catch (err) {
-      setError(err.message || "Unable to delete member.");
+      setError(err.code === "23503"
+        ? "This member has related records or history and cannot be deleted. Their profile is preserved. Use Revoke access to remove platform access without deleting their information."
+        : err.message || "Unable to delete member.");
     } finally {
       setSaving(false);
     }
@@ -722,7 +710,7 @@ export default function MemberManager({
           type="button"
           style={styles.primaryButton}
           onClick={startAdd}
-          disabled={loading || saving || !workspaceId}
+          disabled={!canManage || loading || saving || !workspaceId}
         >
           + Add member
         </button>
@@ -795,6 +783,9 @@ export default function MemberManager({
                   }}
                 >
                   {member.fullName}
+                  <small style={{ display: "block", marginTop: 5, color: "#617586", fontSize: 11, fontWeight: 500 }}>
+                    {accessUnavailable ? "Access not configured" : ({ none: "No Access", pending: "Invitation Pending", granted: "Access Granted", revoked: "Access Revoked", expired: "Invitation Expired" }[accessStatuses[member.id]] || "No Access")}
+                  </small>
                 </strong>
               </span>
 
@@ -927,12 +918,16 @@ export default function MemberManager({
               ))}
             </div>
 
+            {error && <div role="alert" style={styles.error}>{error}</div>}
+
+            <MemberAccess key={selectedMember.id} member={selectedMember} workspace={workspace} community={community} />
+
             <div style={styles.actions}>
               <button
                 type="button"
                 style={styles.dangerButton}
                 onClick={() => deleteMember(selectedMember)}
-                disabled={saving}
+                disabled={saving || !canManage}
               >
                 {saving ? "Removing..." : "Remove"}
               </button>
@@ -941,7 +936,7 @@ export default function MemberManager({
                 type="button"
                 style={styles.primaryButton}
                 onClick={() => startEdit(selectedMember)}
-                disabled={saving}
+                disabled={saving || !canManage}
               >
                 Edit member
               </button>
@@ -981,7 +976,7 @@ export default function MemberManager({
                 type="button"
                 style={styles.closeButton}
                 onClick={() => setShowForm(false)}
-                disabled={saving}
+                disabled={saving || !canManage}
               >
                 ×
               </button>
@@ -1035,7 +1030,7 @@ export default function MemberManager({
                   type="button"
                   style={styles.secondaryButton}
                   onClick={() => setShowForm(false)}
-                  disabled={saving}
+                  disabled={saving || !canManage}
                 >
                   Cancel
                 </button>
@@ -1043,7 +1038,7 @@ export default function MemberManager({
                 <button
                   type="submit"
                   style={styles.primaryButton}
-                  disabled={saving}
+                  disabled={saving || !canManage}
                 >
                   {saving
                     ? "Saving..."

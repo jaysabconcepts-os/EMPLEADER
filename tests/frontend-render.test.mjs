@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
+
+test('role-aware screens and recovery form render without contacting Supabase', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error('Render checks must never contact the live backend'); };
+  const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } });
+  try {
+    const { AccessContext } = await server.ssrLoadModule('/src/features/access/accessContext.js');
+    const { capabilities } = await server.ssrLoadModule('/src/features/access/capabilities.mjs');
+    const workspace = { id: 'workspace-a', created_by: 'owner' };
+    const community = { id: 'community-a', name: 'Test community' };
+    const render = (Component, userId, props = {}) => renderToStaticMarkup(React.createElement(AccessContext.Provider, {
+      value: capabilities({ userId, workspace, admin: userId === 'admin', assignments: userId === 'leader' ? [
+        { user_id: 'leader', workspace_id: workspace.id, community_id: community.id, role: 'leader' },
+      ] : [] }),
+    }, React.createElement(Component, { workspace, community, ...props })));
+    for (const path of ['MemberManager', 'GroupManager', 'LeadershipManager']) {
+      const { default: Component } = await server.ssrLoadModule(`/src/${path}.jsx`);
+      const html = render(Component, 'leader');
+      assert.ok(html.includes('disabled=""'), `${path} must disable mutation controls for leaders`);
+      assert.ok(html.includes("<button"));
+    }
+    const { default: Messages } = await server.ssrLoadModule('/src/features/messaging/Messages.jsx');
+    assert.match(render(Messages, 'leader', { communities: [] }), /managed by workspace owners and administrators/);
+    for (const userId of ['owner', 'admin']) {
+      assert.match(render(Messages, userId, { communities: [] }), /Compose a message/);
+    }
+    const { default: Recovery } = await server.ssrLoadModule('/src/features/access/PasswordRecovery.jsx');
+    const html = renderToStaticMarkup(React.createElement(Recovery));
+    assert.match(html, /id="new-password"/);
+    assert.match(html, /id="confirm-password"/);
+    assert.match(html, /autoComplete="new-password"/);
+    const screenCases = [
+      ['/src/Auth.jsx', {}, /Welcome back/],
+      ['/src/WorkspaceManager.jsx', { user: { id: 'owner' } }, /Loading workspaces/],
+      ['/src/DashboardOverview.jsx', { workspace, communities: [], canManage: true }, /Membership growth/],
+      ['/src/features/access/Invitation.jsx', { user: { email: 'synthetic@example.invalid' }, token: 'synthetic-token' }, /Community invitation/],
+      ['/src/features/access/MemberPortal.jsx', { user: { email: 'synthetic@example.invalid' } }, /Your inbox/],
+      ['/src/features/access/SessionGate.jsx', { user: { id: 'member' } }, /Checking your access/],
+      ['/src/features/access/WorkspaceAccess.jsx', { user: { id: 'owner' }, workspace }, /Checking workspace permissions/],
+      ['/src/features/messaging/ConversationThread.jsx', { conversationId: 'synthetic-conversation' }, /Loading messages/],
+    ];
+    for (const [path, props, expected] of screenCases) {
+      const { default: Screen } = await server.ssrLoadModule(path);
+      assert.match(renderToStaticMarkup(React.createElement(Screen, props)), expected, path);
+    }
+    const dashboard = await server.ssrLoadModule('/src/DashboardOverview.jsx');
+    assert.match(renderToStaticMarkup(React.createElement(dashboard.MemberDirectory, {
+      workspace, communities: [], canManage: true,
+    })), /Search members/);
+    const access = await server.ssrLoadModule('/src/features/access/MemberAccess.jsx');
+    assert.match(renderToStaticMarkup(React.createElement(access.CommunityAccessSettings, { workspace, community })), /Member access settings/);
+    assert.match(renderToStaticMarkup(React.createElement(access.default, {
+      workspace, community, member: { id: 'synthetic-member' },
+    })), /Checking access/);
+  } finally {
+    await server.close();
+    globalThis.fetch = originalFetch;
+  }
+});

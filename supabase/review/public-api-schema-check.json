@@ -1,0 +1,102 @@
+{
+  "initial": [
+    {
+      "table": "workspaces",
+      "columns": "id,name,description,created_by",
+      "status": 200,
+      "columnNamesVerified": true
+    },
+    {
+      "table": "communities",
+      "columns": "id,workspace_id,owner_id,name,description,created_at",
+      "status": 200,
+      "columnNamesVerified": true
+    },
+    {
+      "table": "members",
+      "columns": "id,workspace_id,community_id,full_name,email,phone,date_of_birth,date_joined",
+      "status": 200,
+      "columnNamesVerified": true
+    },
+    {
+      "table": "workspace_members",
+      "columns": "id,workspace_id,user_id,role,created_at",
+      "status": 200,
+      "columnNamesVerified": true
+    },
+    {
+      "table": "community_access",
+      "columns": "id,workspace_id,community_id,user_id,role,created_at",
+      "status": 200,
+      "columnNamesVerified": true
+    },
+    {
+      "table": "groups",
+      "columns": "id,workspace_id,community_id,name",
+      "status": 200,
+      "columnNamesVerified": true
+    },
+    {
+      "table": "group_members",
+      "columns": "workspace_id,community_id,group_id,member_id,is_leader",
+      "status": 400,
+      "code": "42703",
+      "message": "column group_members.community_id does not exist"
+    },
+    {
+      "table": "leadership_roles",
+      "columns": "id,workspace_id,community_id,name,scope",
+      "status": 400,
+      "code": "42703",
+      "message": "column leadership_roles.community_id does not exist"
+    },
+    {
+      "table": "leadership_appointments",
+      "columns": "id,workspace_id,community_id,member_id,role_id,group_id,status,appointed_at,start_date",
+      "status": 400,
+      "code": "42703",
+      "message": "column leadership_appointments.community_id does not exist"
+    },
+    {
+      "table": "activity_logs",
+      "columns": "id,workspace_id,community_id,actor_id,entity_type,entity_id,action,created_at",
+      "status": 401,
+      "code": "42501",
+      "message": "permission denied for table activity_logs"
+    }
+  ],
+  "followup": [
+    {
+      "table": "workspaces",
+      "status": 400,
+      "uuidIdVerified": true
+    },
+    {
+      "table": "communities",
+      "status": 400,
+      "uuidIdVerified": true
+    },
+    {
+      "table": "members",
+      "status": 400,
+      "uuidIdVerified": true
+    },
+    {
+      "table": "group_members",
+      "status": 200,
+      "columnNamesVerified": true
+    },
+    {
+      "table": "leadership_roles",
+      "status": 200,
+      "columnNamesVerified": true
+    },
+    {
+      "table": "leadership_appointments",
+      "status": 200,
+      "columnNamesVerified": true
+    }
+  ],
+  "authStatus": 200,
+  "emailAutoConfirm": false
+}

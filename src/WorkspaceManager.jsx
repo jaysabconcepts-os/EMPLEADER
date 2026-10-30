@@ -1,3 +1,4 @@
+import { readAll } from "./data/readAll.mjs";
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 
@@ -15,10 +16,10 @@ export default function WorkspaceManager({ user, onSelectWorkspace }) {
     async function loadWorkspaces() {
       setLoading(true);
 
-      const { data, error } = await supabase
+      const { data, error } = await readAll(supabase
   .from("workspaces")
   .select("*")
-  .order("created_at", { ascending: false });
+  .order("created_at", { ascending: false }));
       if (!active) return;
 
       if (error) {
@@ -157,7 +158,7 @@ export default function WorkspaceManager({ user, onSelectWorkspace }) {
         <button
           type="button"
           style={styles.signOut}
-          onClick={() => supabase.auth.signOut()}
+          onClick={async () => { const { error } = await supabase.auth.signOut(); if (error) setError(error.message); }}
         >
           Sign out
         </button>

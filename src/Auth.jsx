@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase } from "./supabase";
 
-export default function Auth() {
+export default function Auth({ invitationToken }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,6 +18,7 @@ export default function Auth() {
         const { error } = await supabase.auth.signUp({
           email,
           password,
+          options: invitationToken ? { emailRedirectTo: `${window.location.origin}${window.location.pathname}?invite=${invitationToken}` } : undefined,
         });
 
         if (error) throw error;
@@ -26,7 +27,7 @@ export default function Auth() {
           "Registration submitted. Check your email for a confirmation link if email verification is enabled."
         );
       } else if (mode === "reset") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email);
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}${window.location.pathname}?recovery=1` });
 
         if (error) throw error;
 
@@ -66,6 +67,8 @@ export default function Auth() {
 
         <form onSubmit={handleSubmit}>
           <input
+            aria-label="Email address"
+            autoComplete="email"
             type="email"
             placeholder="Email address"
             value={email}
@@ -75,11 +78,13 @@ export default function Auth() {
 
           {mode !== "reset" && (
             <input
+              aria-label="Password"
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
               type="password"
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              minLength={6}
+              minLength={mode === "register" ? 8 : undefined}
               required
             />
           )}

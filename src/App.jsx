@@ -1,9 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import Auth from "./Auth";
+import DashboardOverview, { MemberDirectory } from "./DashboardOverview";
+import WorkspaceAccess from "./features/access/WorkspaceAccess";
+import PasswordRecovery from "./features/access/PasswordRecovery.jsx";
+import { useAccess } from "./features/access/accessContext";
+import { readAll } from "./data/readAll.mjs";
+import Messages from "./features/messaging/Messages";
+import { CommunityAccessSettings } from "./features/access/MemberAccess";
+import SessionGate from "./features/access/SessionGate";
+import { observeSession } from "./features/access/observeSession.mjs";
+import { readInvitationToken } from "./features/access/invitationToken";
 import WorkspaceManager from "./WorkspaceManager";
 import "./Auth.css";
 import { supabase } from "./supabase";
 import "./App.css";
+import "./Dashboard.css";
 import MemberManager from "./MemberManager";
 import GroupManager from "./GroupManager";
 import LeadershipManager from "./LeadershipManager.jsx";
@@ -119,23 +130,19 @@ function Icon({ name, size = 20 }) {
 ========================================= */
 
 const primaryNavigation = [
-  { id: "home", label: "Home", icon: "home" },
+  { id: "members", label: "Members", icon: "members" },
   {
     id: "communities",
     label: "Communities",
     icon: "communities",
   },
-  { id: "members", label: "Members", icon: "members" },
-  { id: "activity", label: "Activity", icon: "activity" },
+  { id: "messages", label: "Messages", icon: "bell" },
+  { id: "activity", label: "Activities", icon: "activity" },
 ];
 
 const secondaryNavigation = [
-  { id: "events", label: "Events", icon: "calendar" },
-  {
-    id: "engagement",
-    label: "Engagement",
-    icon: "chart",
-  },
+  { id: "home", label: "Dashboard", icon: "home" },
+  { id: "reports", label: "Reports", icon: "chart" },
   {
     id: "settings",
     label: "Settings",
@@ -147,35 +154,6 @@ const secondaryNavigation = [
    COMMUNITY DATA
 ========================================= */
 
-const initialCommunities = [
-  {
-    id: "community-one",
-    name: "Community One",
-    description: "Your first leadership community",
-    members: 0,
-  },
-];
-
-const STORAGE_KEY = "empleader_communities";
-
-function loadCommunities() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-
-    if (saved !== null) {
-      const parsed = JSON.parse(saved);
-
-      if (Array.isArray(parsed)) {
-        return parsed;
-      }
-    }
-  } catch (error) {
-    console.error("Unable to load communities:", error);
-  }
-
-  return initialCommunities;
-}
-
 function getInitials(name) {
   return String(name || "")
     .trim()
@@ -184,12 +162,6 @@ function getInitials(name) {
     .map((word) => word[0] || "")
     .join("")
     .toUpperCase();
-}
-
-function generateId() {
-  return `community-${Date.now()}-${Math.random()
-    .toString(36)
-    .slice(2, 10)}`;
 }
 
 /* =========================================
@@ -466,7 +438,7 @@ const modalStyles = `
    PHASE 13 — LIVE LEADERSHIP ANALYTICS
 ========================================= */
 
-function LeadershipAnalytics({ workspace, community = null, onOpenCommunity }) {
+function LeadershipAnalytics({ workspace, community = null }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -490,7 +462,7 @@ function LeadershipAnalytics({ workspace, community = null, onOpenCommunity }) {
       setLoading(true);
       setError("");
       try {
-        const scope = (query) => query.eq("workspace_id", workspace.id);
+        const scope = (query) => readAll(query.eq("workspace_id", workspace.id));
         const [membersRes, groupsRes, rolesRes, appointmentsRes, membershipsRes, communitiesRes] =
           await Promise.all([
             scope(supabase.from("members").select("id, community_id, full_name")),
@@ -575,7 +547,7 @@ function LeadershipAnalytics({ workspace, community = null, onOpenCommunity }) {
     }
     load();
     return () => { cancelled = true; };
-  }, [workspace.id, community?.id, refreshKey]);
+  }, [workspace.id, community, refreshKey]);
 
   const panel = {
     background: "#fff", border: "1px solid #e5e5ea",
@@ -738,7 +710,8 @@ function ActivityTimeline({ workspace, community = null, compact = false, onView
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [isOwner, setIsOwner] = useState(false);
+  const { canManageRecords } = useAccess();
+  const isOwner = canManageRecords || Boolean(community);
   const [searchTerm, setSearchTerm] = useState("");
   const [actionFilter, setActionFilter] = useState("all");
   const [communityFilter, setCommunityFilter] = useState("all");
@@ -750,13 +723,12 @@ function ActivityTimeline({ workspace, community = null, compact = false, onView
 
   useEffect(() => {
     const refresh = () => setRefreshKey((key) => key + 1);
-    ["empleader-members-changed", "empleader-groups-changed", "empleader-leadership-changed"]
+    ["empleader-members-changed", "empleader-groups-changed", "empleader-leadership-changed", "empleader-access-changed", "empleader-messages-changed"]
       .forEach((eventName) => window.addEventListener(eventName, refresh));
-    return () => ["empleader-members-changed", "empleader-groups-changed", "empleader-leadership-changed"]
+    return () => ["empleader-members-changed", "empleader-groups-changed", "empleader-leadership-changed", "empleader-access-changed", "empleader-messages-changed"]
       .forEach((eventName) => window.removeEventListener(eventName, refresh));
   }, []);
 
-  useEffect(() => { setPage(0); setEntries([]); }, [workspace.id, community?.id, compact]);
 
   useEffect(() => {
     let cancelled = false;
@@ -764,37 +736,30 @@ function ActivityTimeline({ workspace, community = null, compact = false, onView
       setLoading(true);
       setError("");
       try {
-        const { data: userData, error: userError } = await supabase.auth.getUser();
-        if (userError) throw userError;
-        const { data: ownerRow, error: ownerError } = await supabase
-          .from("workspaces").select("created_by").eq("id", workspace.id).single();
-        if (ownerError) throw ownerError;
-        const { data: adminAllowed, error: adminCheckError } = await supabase.rpc("em_is_workspace_admin", { p_workspace_id: workspace.id });
-        if (adminCheckError) throw adminCheckError;
-        const owner = !!userData?.user?.id && !!adminAllowed;
-        if (cancelled) return;
-        setIsOwner(owner);
-        if (!owner) { setEntries([]); setHasMore(false); return; }
-
+        if (!canManageRecords && !community) { setEntries([]); setHasMore(false); return; }
         let query = supabase.from("activity_logs")
           .select("id, workspace_id, community_id, actor_id, entity_type, entity_id, action, created_at")
           .eq("workspace_id", workspace.id)
           .order("created_at", { ascending: false })
           .range(page * pageSize, (page + 1) * pageSize - 1);
         if (community?.id) query = query.eq("community_id", community.id);
-        const [activityResult, communitiesResult] = await Promise.all([
+        const [activityResult, communitiesResult, featureActivityResult] = await Promise.all([
           query,
           community ? Promise.resolve({ data: [], error: null }) : supabase.from("communities")
             .select("id, name").eq("workspace_id", workspace.id),
+          page === 0 && canManageRecords ? supabase.rpc("em_feature_activity", { p_workspace: workspace.id, p_community: community?.id || null }) : Promise.resolve({ data: [], error: null }),
         ]);
         if (activityResult.error) throw activityResult.error;
         if (communitiesResult.error) throw communitiesResult.error;
         if (cancelled) return;
-        const batch = activityResult.data || [];
+        const originalBatch = activityResult.data || [];
+        const combinedBatch = [...originalBatch, ...(featureActivityResult.data || [])].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        const batch = compact ? combinedBatch.slice(0, pageSize) : combinedBatch;
+        if (featureActivityResult.error && !["PGRST202", "42883"].includes(featureActivityResult.error.code)) setError("New member-access activity could not be loaded. Existing activity is shown below.");
         setEntries((prev) => page === 0 ? batch : [
           ...prev, ...batch.filter((item) => !prev.some((old) => old.id === item.id)),
         ]);
-        setHasMore(batch.length === pageSize);
+        setHasMore(originalBatch.length === pageSize);
         setCommunityOptions(communitiesResult.data || []);
       } catch (err) {
         if (!cancelled) setError(err?.message || "Unable to load activity.");
@@ -804,7 +769,7 @@ function ActivityTimeline({ workspace, community = null, compact = false, onView
     }
     fetchActivity();
     return () => { cancelled = true; };
-  }, [workspace.id, community?.id, page, pageSize, refreshKey]);
+  }, [workspace.id, community, compact, canManageRecords, page, pageSize, refreshKey]);
 
   const communityNames = new Map(communityOptions.map((item) => [item.id, item.name]));
   const visible = entries.filter((item) => {
@@ -905,10 +870,10 @@ function AccessManagement({ workspace, user }) {
   async function refresh() {
     if (!isOwner) { setAdmins([]); setLoading(false); return; }
     setLoading(true);
-    const { data, error: fetchError } = await supabase.from("workspace_members")
+    const { data, error: fetchError } = await readAll(supabase.from("workspace_members")
       .select("id, user_id, role, created_at")
       .eq("workspace_id", workspace.id).eq("role", "admin")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
     if (fetchError) setError(fetchError.message);
     else { setAdmins(data || []); setError(""); }
     setLoading(false);
@@ -919,10 +884,10 @@ function AccessManagement({ workspace, user }) {
     async function load() {
       if (!isOwner) { setAdmins([]); setLoading(false); return; }
       setLoading(true);
-      const { data, error: fetchError } = await supabase.from("workspace_members")
+      const { data, error: fetchError } = await readAll(supabase.from("workspace_members")
         .select("id, user_id, role, created_at")
         .eq("workspace_id", workspace.id).eq("role", "admin")
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false }));
       if (cancelled) return;
       if (fetchError) setError(fetchError.message);
       else { setAdmins(data || []); setError(""); }
@@ -1032,9 +997,9 @@ function CommunityAccessManagement({ workspace, community, user }) {
   }
 
   async function loadAssignments() {
-    const { data, error: fetchError } = await scoped(supabase
+    const { data, error: fetchError } = await readAll(scoped(supabase
       .from("community_access").select("id, user_id, role, created_at"))
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
     if (fetchError) throw fetchError;
     if (active.current) setAssignments(data || []);
   }
@@ -1124,7 +1089,7 @@ function CommunityAccessManagement({ workspace, community, user }) {
   return (
     <section aria-label="Community Access Management" aria-busy={loading || saving}>
       <h2>Community Access Management</h2>
-      <p>Assign registered accounts as community leaders for {community.name}. These assignments are separate from leadership appointments. Community record permissions will be introduced in Stage 3.</p>
+      <p>Assign registered accounts as community leaders for {community.name}. These assignments are separate from leadership appointments. Assigned leaders can read community records and manage member invitations; record changes require a workspace administrator.</p>
       {!isOwner && <p style={{ marginTop: 14 }}>View only. The workspace owner manages community leader assignments.</p>}
       {isOwner && <form onSubmit={assign} style={{ marginTop: 20 }}>
         <label htmlFor="em-community-user-uuid" style={{ display: "block", fontWeight: 600, marginBottom: 8 }}>Registered user's Supabase Auth UUID</label>
@@ -1160,7 +1125,58 @@ function CommunityAccessManagement({ workspace, community, user }) {
    MAIN APPLICATION
 ========================================= */
 
+  /* NAVIGATION BUTTON */
+
+function NavButton({ item, mobile = false, activePage, navigate }) {
+    const isActive =
+      activePage === item.id ||
+      (item.id === "communities" &&
+        activePage === "community-details");
+
+    return (
+      <button
+        type="button"
+        className={[
+          "nav-item",
+          isActive ? "active" : "",
+          mobile ? "mobile-nav-item" : "",
+        ].join(" ")}
+        onClick={() => navigate(item.id)}
+      >
+        <Icon
+          name={item.icon}
+          size={mobile ? 21 : 19}
+        />
+
+        <span>{item.label}</span>
+      </button>
+    );
+  }
+
+  /* COMMUNITY AVATAR */
+
+function CommunityAvatar({
+    community,
+    large = false,
+  }) {
+    return (
+      <div
+        className={`community-avatar ${
+          large ? "large" : ""
+        }`}
+        style={{
+          background: "#e8f1ff",
+          color: "#2874d0",
+        }}
+      >
+        {getInitials(community.name)}
+      </div>
+    );
+  }
+
+
 function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }) {
+  const access = useAccess();
   const [activePage, setActivePage] = useState("home");
 
   const [sidebarCollapsed, setSidebarCollapsed] =
@@ -1168,8 +1184,11 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
 
   const [search, setSearch] = useState("");
 
-  const [communities, setCommunities] =
-    useState([]);
+  const [communityRows, setCommunities] = useState([]);
+  const communities = useMemo(() => communityRows.filter(c => access.canManageCommunity(c.id)), [communityRows, access]);
+  const updateCommunityCount = useCallback((members, communityId) => {
+    setCommunities(previous => previous.map(c => c.id === communityId ? { ...c, members: members.length } : c));
+  }, []);
   const [communitiesLoading, setCommunitiesLoading] = useState(true);
   const [communitiesError, setCommunitiesError] = useState("");
   const [creatingCommunity, setCreatingCommunity] = useState(false);
@@ -1195,19 +1214,19 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
       setCommunities([]);
       setCommunitiesLoading(true);
       setCommunitiesError("");
-      const { data, error } = await supabase
+      const { data, error } = await readAll(supabase
         .from("communities")
         .select("id, name, description, created_at")
         .eq("workspace_id", workspace.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false }));
       if (!active) return;
       if (error) {
         setCommunitiesError(error.message);
       } else {
-        const { data: memberRows, error: membersError } = await supabase
+        const { data: memberRows, error: membersError } = await readAll(supabase
           .from("members")
           .select("community_id")
-          .eq("workspace_id", workspace.id);
+          .eq("workspace_id", workspace.id));
 
         if (!active) return;
 
@@ -1252,12 +1271,6 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
       String(community.id) === String(selectedCommunityId)
   );
 
-  const totalMembers = communities.reduce(
-    (total, community) =>
-      total + Number(community.members || 0),
-    0
-  );
-
   /* NAVIGATION */
 
   function navigate(page) {
@@ -1286,6 +1299,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
   /* COMMUNITY CREATION */
 
   function openCommunityModal() {
+    if (!access.canManageRecords) return;
     setCommunityName("");
     setCommunityDescription("");
     setShowCommunityModal(true);
@@ -1297,6 +1311,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
 
   async function createCommunity(event) {
     event.preventDefault();
+    if (!access.canManageRecords) return;
     const name = communityName.trim();
     if (!name || creatingCommunity) return;
     setCreatingCommunity(true);
@@ -1319,55 +1334,6 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
     setCommunities((previous) => [{ ...data, members: 0 }, ...previous]);
     closeCommunityModal();
     navigate("communities");
-  }
-
-  /* NAVIGATION BUTTON */
-
-  function NavButton({ item, mobile = false }) {
-    const isActive =
-      activePage === item.id ||
-      (item.id === "communities" &&
-        activePage === "community-details");
-
-    return (
-      <button
-        type="button"
-        className={[
-          "nav-item",
-          isActive ? "active" : "",
-          mobile ? "mobile-nav-item" : "",
-        ].join(" ")}
-        onClick={() => navigate(item.id)}
-      >
-        <Icon
-          name={item.icon}
-          size={mobile ? 21 : 19}
-        />
-
-        <span>{item.label}</span>
-      </button>
-    );
-  }
-
-  /* COMMUNITY AVATAR */
-
-  function CommunityAvatar({
-    community,
-    large = false,
-  }) {
-    return (
-      <div
-        className={`community-avatar ${
-          large ? "large" : ""
-        }`}
-        style={{
-          background: "#e8f1ff",
-          color: "#2874d0",
-        }}
-      >
-        {getInitials(community.name)}
-      </div>
-    );
   }
 
   /* =========================================
@@ -1425,8 +1391,8 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
           )}
 
           <nav className="sidebar-nav">
-            {primaryNavigation.map((item) => (
-              <NavButton
+            {primaryNavigation.filter(item => item.id !== "messages" || access.canCompose).map((item) => (
+              <NavButton activePage={activePage} navigate={navigate}
                 key={item.id}
                 item={item}
               />
@@ -1441,7 +1407,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
 
           <nav className="sidebar-nav">
             {secondaryNavigation.map((item) => (
-              <NavButton
+              <NavButton activePage={activePage} navigate={navigate}
                 key={item.id}
                 item={item}
               />
@@ -1455,7 +1421,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
           {!sidebarCollapsed && (
             <div className="profile-details">
               <strong title={user?.email || ""}>{user?.email || "Signed in"}</strong>
-              <span>EMPLEADER account</span>
+              <span>{access.role}</span>
               <button type="button" onClick={onSignOut} disabled={signingOut} style={{marginTop: 8, border: 0, background: "transparent", color: "#007aff", cursor: "pointer", padding: 0, textAlign: "left"}}>
                 {signingOut ? "Signing out…" : "Sign out"}
               </button>
@@ -1489,8 +1455,9 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
             <button
               type="button"
               className="icon-button"
-              aria-label="Notifications"
-              title="Notifications — coming soon"
+              aria-label="View recent activity"
+              onClick={() => navigate("activity")}
+              title="View recent activity"
             >
               <Icon name="bell" size={20} />
             </button>
@@ -1504,6 +1471,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
         </header>
 
         <main className="main-content">
+          {!access.canManageRecords && <p className="message-availability">Community leader access: browse records and manage member invitations in your assigned communities. Record changes and new messages require a workspace administrator.</p>}
           {communitiesError && (
             <div role="alert" style={{padding: 16, marginBottom: 16, background: "#fff1f1", color: "#b42318", borderRadius: 12}}>
               Community database error: {communitiesError}
@@ -1517,82 +1485,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
 
           {activePage === "home" && (
             <>
-              <section className="welcome-section">
-                <div>
-                  <div className="eyebrow">
-                    YOUR LEADERSHIP WORKSPACE
-                  </div>
-
-                  <h1>Good to have you here.</h1>
-
-                  <p>
-                    Everything you need to lead your
-                    communities, all in one place.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  className="primary-button"
-                  onClick={openCommunityModal}
-                >
-                  <Icon name="plus" size={18} />
-                  New community
-                </button>
-              </section>
-
-              <section className="stats-grid">
-                <div className="stat-card">
-                  <div className="stat-label">
-                    Total communities
-
-                    <Icon
-                      name="communities"
-                      size={19}
-                    />
-                  </div>
-
-                  <div className="stat-value">
-                    {communities.length}
-                  </div>
-
-                  <div className="stat-note">
-                    Your leadership network
-                  </div>
-                </div>
-
-                <div className="stat-card">
-                  <div className="stat-label">
-                    Total members
-
-                    <Icon name="members" size={19} />
-                  </div>
-
-                  <div className="stat-value">
-                    {totalMembers}
-                  </div>
-
-                  <div className="stat-note">
-                    Across your communities
-                  </div>
-                </div>
-
-                <div className="stat-card">
-                  <div className="stat-label">
-                    Recent activity
-
-                    <Icon name="activity" size={19} />
-                  </div>
-
-                  <div className="stat-value">0</div>
-
-                  <div className="stat-note">
-                    No activity recorded yet
-                  </div>
-                </div>
-              </section>
-
-              <LeadershipAnalytics workspace={workspace} />
+              <DashboardOverview canManage={access.canManageRecords} workspace={workspace} communities={communities} communitiesLoading={communitiesLoading} communitiesError={communitiesError} navigate={navigate} onCreate={openCommunityModal} />
 
               <section className="content-grid">
                 <div className="content-card">
@@ -1621,6 +1514,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
                     </button>
                   </div>
 
+                  {!communitiesLoading && !communities.length && <p>No communities yet. Create a community to get started.</p>}
                   {communities.map((community) => (
                     <button
                       type="button"
@@ -1653,7 +1547,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
                 </div>
 
                 <div className="content-card activity-card">
-                  <ActivityTimeline workspace={workspace} compact onViewAll={() => navigate("activity")} />
+                  <ActivityTimeline key={workspace.id} workspace={workspace} compact onViewAll={() => navigate("activity")} />
                 </div>
               </section>
             </>
@@ -1682,7 +1576,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
                 <button
                   type="button"
                   className="primary-button"
-                  onClick={openCommunityModal}
+                  disabled={!access.canManageRecords} onClick={openCommunityModal}
                 >
                   <Icon name="plus" size={18} />
 
@@ -1777,8 +1671,10 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
               COMMUNITY DETAILS — NEW FEATURE
           ===================================== */}
 
+          {activePage === "community-details" && !communitiesLoading && !selectedCommunity && <section className="directory-panel"><h1>Community unavailable</h1><p>This community may have been removed or your access may have changed.</p><button className="primary-button" onClick={() => navigate('communities')}>Back to communities</button></section>}
+
           {activePage === "community-details" &&
-            selectedCommunity && (
+            selectedCommunity && access.canManageCommunity(selectedCommunity.id) && (
               <section className="page-section">
 
                 <button
@@ -1815,67 +1711,6 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
                   </div>
                 </div>
 
-                {/* COMMUNITY STATISTICS */}
-
-                <section className="stats-grid">
-                  <div className="stat-card">
-                    <div className="stat-label">
-                      Total members
-
-                      <Icon
-                        name="members"
-                        size={19}
-                      />
-                    </div>
-
-                    <div className="stat-value">
-                      {selectedCommunity.members || 0}
-                    </div>
-
-                    <div className="stat-note">
-                      People in this community
-                    </div>
-                  </div>
-
-                  <div className="stat-card">
-                    <div className="stat-label">
-                      Leadership roles
-
-                      <Icon
-                        name="users"
-                        size={19}
-                      />
-                    </div>
-
-                    <div className="stat-value">
-                      0
-                    </div>
-
-                    <div className="stat-note">
-                      No leaders assigned yet
-                    </div>
-                  </div>
-
-                  <div className="stat-card">
-                    <div className="stat-label">
-                      Recent activity
-
-                      <Icon
-                        name="activity"
-                        size={19}
-                      />
-                    </div>
-
-                    <div className="stat-value">
-                      0
-                    </div>
-
-                    <div className="stat-note">
-                      No activity recorded yet
-                    </div>
-                  </div>
-                </section>
-
                 <LeadershipAnalytics workspace={workspace} community={selectedCommunity} />
 
                 <div className="empleader-detail-card" style={{ marginTop: 24 }}>
@@ -1887,6 +1722,10 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
                   />
                 </div>
 
+                <div className="empleader-detail-card" style={{ marginTop: 24 }}>
+                  <CommunityAccessSettings key={selectedCommunity.id} workspace={workspace} community={selectedCommunity} />
+                </div>
+
                 {/* COMMUNITY MANAGEMENT */}
 
                 <div className="empleader-detail-grid">
@@ -1896,18 +1735,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
                       key={`${workspace.id}-${selectedCommunity.id}`}
                       community={selectedCommunity}
                       workspace={workspace}
-                      onMembersChanged={(updatedMembers, communityId) => {
-                        setCommunities((previous) =>
-                          previous.map((community) =>
-                            String(community.id) === String(communityId)
-                              ? {
-                                  ...community,
-                                  members: updatedMembers.length,
-                                }
-                              : community
-                          )
-                        );
-                      }}
+                      onMembersChanged={updateCommunityCount}
                     />
                   </div>
 
@@ -1921,7 +1749,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
                   </div>
 
                   <div className="empleader-detail-card empleader-detail-full">
-                    <ActivityTimeline workspace={workspace} community={selectedCommunity} compact />
+                    <ActivityTimeline key={selectedCommunity.id} workspace={workspace} community={selectedCommunity} compact />
                   </div>
 
                 </div>
@@ -1932,49 +1760,10 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
               MEMBERS
           ===================================== */}
 
-          {activePage === "members" && (
-            <section className="page-section">
-              <div className="page-heading">
-                <div>
-                  <div className="eyebrow">
-                    PEOPLE
-                  </div>
+          {activePage === "members" && <MemberDirectory key={workspace.id} canManage={access.canManageRecords} workspace={workspace} communities={communities} onOpenCommunity={openCommunityDetails} />}
 
-                  <h1>Members</h1>
-
-                  <p>
-                    Your people, organised across
-                    communities.
-                  </p>
-                </div>
-              </div>
-
-              <div className="empty-page-card">
-                <div className="empty-icon">
-                  <Icon
-                    name="members"
-                    size={28}
-                  />
-                </div>
-
-                <h2>Build your community</h2>
-
-                <p>
-                  Once you add members to a community,
-                  you will be able to manage them here.
-                </p>
-
-                <button
-                  type="button"
-                  className="primary-button"
-                  onClick={() =>
-                    navigate("communities")
-                  }
-                >
-                  View communities
-                </button>
-              </div>
-            </section>
+          {activePage === "messages" && (
+            <Messages key={workspace.id} workspace={workspace} communities={communities} />
           )}
 
           {/* =====================================
@@ -1984,7 +1773,7 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
           {activePage === "activity" && (
             <section className="page-section">
               <div className="page-heading">
-                <div><div className="eyebrow">INSIGHTS</div><h1>Activity</h1>
+                <div><div className="eyebrow">INSIGHTS</div><h1>Activities</h1>
                   <p>Review the latest changes across your leadership workspace.</p>
                 </div>
               </div>
@@ -2045,6 +1834,8 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
               COMING SOON
           ===================================== */}
 
+          {activePage === "reports" && <LeadershipAnalytics workspace={workspace} />}
+
           {activePage === "settings" && (
             <AccessManagement workspace={workspace} user={user} />
           )}
@@ -2052,6 +1843,8 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
           {[
             "events",
             "engagement",
+            "polls",
+            "contributions",
           ].includes(activePage) && (
             <section className="page-section">
               <div className="page-heading">
@@ -2100,15 +1893,15 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
         className="mobile-bottom-nav"
         aria-label="Mobile navigation"
       >
-        {primaryNavigation.map((item) => (
-          <NavButton
+        {primaryNavigation.filter(item => item.id !== "messages" || access.canCompose).map((item) => (
+          <NavButton activePage={activePage} navigate={navigate}
             key={item.id}
             item={item}
             mobile
           />
         ))}
 
-        <NavButton
+        <NavButton activePage={activePage} navigate={navigate}
           item={{
             id: "more",
             label: "More",
@@ -2222,48 +2015,36 @@ function Dashboard({ user, workspace, onSwitchWorkspace, onSignOut, signingOut }
 }
 
 function App() {
+  const [invitationToken, setInvitationToken] = useState(readInvitationToken);
   const [session, setSession] = useState(null);
+  const [recovering, setRecovering] = useState(() => new URLSearchParams(window.location.search).get("recovery") === "1");
+  const [passwordNotice, setPasswordNotice] = useState("");
   const [checkingSession, setCheckingSession] = useState(true);
   const [signingOut, setSigningOut] = useState(false);
   const [authError, setAuthError] = useState("");
   const [workspace, setWorkspace] = useState(null);
   const [checkingWorkspace, setCheckingWorkspace] = useState(true);
 
-  useEffect(() => {
-    let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!active) return;
-      setSession(nextSession);
-      setCheckingSession(false);
-    });
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!active) return;
-      if (error) setAuthError(error.message);
-      setSession(data?.session ?? null);
-      setCheckingSession(false);
-    }).catch((error) => {
-      if (!active) return;
-      setAuthError(error.message || "Unable to check your session.");
-      setCheckingSession(false);
-    });
-    return () => { active = false; subscription.unsubscribe(); };
-  }, []);
+  useEffect(() => observeSession(supabase.auth, {
+    onSession: nextSession => { setSession(nextSession); setCheckingSession(false); },
+    onRecovery: () => setRecovering(true),
+    onError: error => { setAuthError(error.message || "Unable to check your session."); setCheckingSession(false); },
+  }), []);
 
   useEffect(() => {
     let active = true;
-    setWorkspace(null);
-    setCheckingWorkspace(true);
     if (!session?.user?.id) {
-      setCheckingWorkspace(false);
       return () => { active = false; };
     }
     const userId = session.user.id;
     const key = `empleader_last_workspace_${userId}`;
     async function restoreWorkspace() {
+      setWorkspace(null);
+      setCheckingWorkspace(true);
       try {
-        const { data, error } = await supabase
+        const { data, error } = await readAll(supabase
           .from("workspaces")
-          .select("id, name, description, created_by");
+          .select("id, name, description, created_by"));
         if (!active) return;
         if (error) throw error;
         const savedId = localStorage.getItem(key);
@@ -2292,24 +2073,28 @@ function App() {
     setAuthError("");
     const { error } = await supabase.auth.signOut();
     if (error) setAuthError(error.message);
+    else { setWorkspace(null); setRecovering(false); setPasswordNotice(""); if (new URLSearchParams(window.location.search).has("recovery")) window.history.replaceState(null, "", window.location.pathname); }
     setSigningOut(false);
+    return error;
   }
 
   if (checkingSession) {
     return <div style={{minHeight: "100vh", display: "grid", placeItems: "center", fontFamily: "system-ui", color: "#555"}}>Loading EMPLEADER…</div>;
   }
 
-  if (!session) return <><Auth />{authError && <p role="alert" style={{textAlign: "center", color: "#b42318"}}>{authError}</p>}</>;
+  if (session && recovering) return <PasswordRecovery onSignOut={handleSignOut} onComplete={() => { setRecovering(false); setPasswordNotice("Password updated successfully."); window.history.replaceState(null, "", window.location.pathname); }} />;
+
+  if (!session) return <>{invitationToken && <div className="invitation-banner">You have a community invitation. Sign in or create an account with the email address your leader invited, then accept the invitation.</div>}<Auth invitationToken={invitationToken} />{authError && <p role="alert" style={{textAlign: "center", color: "#b42318"}}>{authError}</p>}</>;
 
   if (checkingWorkspace) {
-    return <div style={{minHeight: "100vh", display: "grid", placeItems: "center", fontFamily: "system-ui", color: "#555"}}>Loading workspaces…</div>;
+    return <SessionGate key={session.user.id} clearInvitation={() => setInvitationToken(null)} user={session.user} onSignOut={handleSignOut} invitationToken={invitationToken}><div className="auth-page">Loading workspaces…</div></SessionGate>;
   }
 
   if (!workspace) {
-    return <><WorkspaceManager user={session.user} onSelectWorkspace={selectWorkspace} />{authError && <p role="alert" style={{textAlign: "center", color: "#b42318"}}>{authError}</p>}</>;
+    return <SessionGate key={session.user.id} clearInvitation={() => setInvitationToken(null)} user={session.user} onSignOut={handleSignOut} invitationToken={invitationToken}><WorkspaceManager user={session.user} onSelectWorkspace={selectWorkspace} />{authError && <p role="alert" style={{textAlign: "center", color: "#b42318"}}>{authError}</p>}</SessionGate>;
   }
 
-  return <><Dashboard user={session.user} workspace={workspace} onSwitchWorkspace={() => setWorkspace(null)} onSignOut={handleSignOut} signingOut={signingOut} />{authError && <div role="alert" style={{position: "fixed", bottom: 20, right: 20, background: "#fff1f1", padding: 16, zIndex: 99999}}>{authError}</div>}</>;
+  return <SessionGate key={session.user.id} clearInvitation={() => setInvitationToken(null)} user={session.user} onSignOut={handleSignOut} invitationToken={invitationToken}><WorkspaceAccess key={`${session.user.id}-${workspace.id}`} user={session.user} workspace={workspace} onBack={() => setWorkspace(null)}>{passwordNotice && <p role="status">{passwordNotice}</p>}<Dashboard user={session.user} workspace={workspace} onSwitchWorkspace={() => setWorkspace(null)} onSignOut={handleSignOut} signingOut={signingOut} /></WorkspaceAccess>{authError && <div role="alert" style={{position: "fixed", bottom: 20, right: 20, background: "#fff1f1", padding: 16, zIndex: 99999}}>{authError}</div>}</SessionGate>;
 }
 
 export default App;

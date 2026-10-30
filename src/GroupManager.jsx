@@ -1,9 +1,12 @@
+import { readAll } from "./data/readAll.mjs";
+import { useAccess } from "./features/access/accessContext";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 
 const same = (a, b) => String(a) === String(b);
 
 export default function GroupManager({ community, workspace }) {
+  const { canManageRecords: canManage } = useAccess();
   const workspaceId = workspace?.id || community?.workspace_id;
 
   const [groups, setGroups] = useState([]);
@@ -18,6 +21,14 @@ export default function GroupManager({ community, workspace }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [groupRoleReady, setGroupRoleReady] = useState(false);
+  useEffect(() => {
+    const refresh = () => setRevision(value => value + 1);
+    window.addEventListener("empleader-leadership-changed", refresh);
+    window.addEventListener("empleader-members-changed", refresh);
+    return () => { window.removeEventListener("empleader-leadership-changed", refresh); window.removeEventListener("empleader-members-changed", refresh); };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -40,25 +51,28 @@ export default function GroupManager({ community, workspace }) {
         groupsResult,
         membersResult,
         membershipsResult,
+        rolesResult,
       ] = await Promise.all([
-        supabase
+        readAll(supabase
           .from("groups")
           .select("id, community_id, name, description")
           .eq("workspace_id", workspaceId)
           .eq("community_id", community.id)
-          .order("name"),
+          .order("name")),
 
-        supabase
+        readAll(supabase
           .from("members")
           .select("id, full_name")
           .eq("workspace_id", workspaceId)
           .eq("community_id", community.id)
-          .order("full_name"),
+          .order("full_name")),
 
-        supabase
+        readAll(supabase
           .from("group_members")
           .select("id, group_id, member_id, is_leader")
-          .eq("workspace_id", workspaceId),
+          .eq("workspace_id", workspaceId)),
+        readAll(supabase.from('leadership_roles').select('id,name')
+          .eq('workspace_id', workspaceId).eq('scope', 'group')),
       ]);
 
       if (!active) return;
@@ -66,7 +80,7 @@ export default function GroupManager({ community, workspace }) {
       const firstError =
         groupsResult.error ||
         membersResult.error ||
-        membershipsResult.error;
+        membershipsResult.error || rolesResult.error;
 
       if (firstError) {
         setError(firstError.message);
@@ -75,6 +89,7 @@ export default function GroupManager({ community, workspace }) {
         const groupIds = new Set(loadedGroups.map((g) => g.id));
 
         setGroups(loadedGroups);
+        setGroupRoleReady(rolesResult.data.some(role => role.name.toLowerCase() === 'group leader'));
         setMembers(membersResult.data || []);
         setMemberships(
           (membershipsResult.data || []).filter((m) =>
@@ -91,7 +106,7 @@ export default function GroupManager({ community, workspace }) {
     return () => {
       active = false;
     };
-  }, [community?.id, workspaceId]);
+  }, [community?.id, workspaceId, revision]);
 
   const selectedGroup = groups.find((g) =>
     same(g.id, selectedGroupId)
@@ -113,6 +128,7 @@ export default function GroupManager({ community, workspace }) {
 
   async function createGroup(event) {
     event.preventDefault();
+    if (!canManage) return;
 
     if (!name.trim() || saving) return;
 
@@ -154,6 +170,7 @@ export default function GroupManager({ community, workspace }) {
   }
 
   async function toggleMember(memberId) {
+    if (!canManage || !groupRoleReady) return;
     if (!selectedGroup || saving) return;
 
     setSaving(true);
@@ -167,17 +184,16 @@ export default function GroupManager({ community, workspace }) {
       );
 
       if (existing) {
-        const { error: deleteError } = await supabase
+        const { data: removed, error: deleteError } = await supabase
           .from("group_members")
           .delete()
           .eq("id", existing.id)
-          .eq("workspace_id", workspaceId);
+          .eq("workspace_id", workspaceId).select("id");
 
         if (deleteError) throw deleteError;
 
-        setMemberships((previous) =>
-          previous.filter((m) => !same(m.id, existing.id))
-        );
+        if (!removed?.length) throw new Error("Membership was not removed. Refresh and check your access.");
+        setMemberships((previous) => previous.filter((m) => !same(m.id, existing.id)));
       } else {
         const { data, error: insertError } = await supabase
           .from("group_members")
@@ -206,6 +222,7 @@ export default function GroupManager({ community, workspace }) {
   }
 
   async function toggleLeader(memberId) {
+    if (!canManage || !groupRoleReady) return;
     if (!selectedGroup || saving) return;
 
     setSaving(true);
@@ -264,6 +281,7 @@ export default function GroupManager({ community, workspace }) {
   }
 
   async function removeGroup(group) {
+    if (!canManage) return;
     if (saving) return;
 
     if (!window.confirm(`Delete ${group.name}?`)) return;
@@ -371,6 +389,7 @@ export default function GroupManager({ community, workspace }) {
       <p>
         Create groups, organise members, and assign group leaders.
       </p>
+      {!loading && !error && !groupRoleReady && <p role="status">Group membership changes need the Group Leader role. A workspace administrator can install default roles under Leadership Management → Roles &amp; Permissions below.</p>}
 
       {error && (
         <div className="em-groups-error" role="alert">
@@ -385,7 +404,7 @@ export default function GroupManager({ community, workspace }) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
-          disabled={saving || loading}
+          disabled={!canManage || saving || loading}
         />
 
         <textarea
@@ -393,13 +412,13 @@ export default function GroupManager({ community, workspace }) {
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
-          disabled={saving || loading}
+          disabled={!canManage || saving || loading}
         />
 
         <button
           type="submit"
           className="em-groups-primary"
-          disabled={saving || loading || !workspaceId}
+          disabled={!canManage || saving || loading || !workspaceId}
         >
           {saving ? "Saving..." : "+ Create group"}
         </button>
@@ -473,7 +492,7 @@ export default function GroupManager({ community, workspace }) {
                         <input
                           type="checkbox"
                           checked={!!membership}
-                          disabled={saving}
+                          disabled={saving || !canManage || !groupRoleReady}
                           onChange={() => toggleMember(m.id)}
                         />
                         Member
@@ -483,7 +502,7 @@ export default function GroupManager({ community, workspace }) {
                         <input
                           type="checkbox"
                           checked={!!membership?.is_leader}
-                          disabled={saving}
+                          disabled={saving || !canManage || !groupRoleReady}
                           onChange={() => toggleLeader(m.id)}
                         />
                         Leader
@@ -496,7 +515,7 @@ export default function GroupManager({ community, workspace }) {
               <button
                 type="button"
                 className="em-groups-danger"
-                disabled={saving}
+                disabled={saving || !canManage}
                 onClick={() => removeGroup(selectedGroup)}
               >
                 Delete group

@@ -1,3 +1,5 @@
+import { readAll } from "./data/readAll.mjs";
+import { useAccess } from "./features/access/accessContext";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 
@@ -165,6 +167,7 @@ function normaliseAppointment(row) {
 }
 
 export default function LeadershipManager({ community, workspace }) {
+  const { canManageRecords: canManage } = useAccess();
   const workspaceId =
     workspace?.id || community?.workspace_id || community?.workspaceId;
 
@@ -212,31 +215,31 @@ export default function LeadershipManager({ community, workspace }) {
         groupsResult,
         appointmentsResult,
       ] = await Promise.all([
-        supabase
+        readAll(supabase
           .from("leadership_roles")
           .select("*")
           .eq("workspace_id", workspaceId)
-          .order("level"),
+          .order("level")),
 
-        supabase
+        readAll(supabase
           .from("members")
           .select("id, full_name, community_id")
           .eq("workspace_id", workspaceId)
           .eq("community_id", communityId)
-          .order("full_name"),
+          .order("full_name")),
 
-        supabase
+        readAll(supabase
           .from("groups")
           .select("id, name, community_id")
           .eq("workspace_id", workspaceId)
           .eq("community_id", communityId)
-          .order("name"),
+          .order("name")),
 
-        supabase
+        readAll(supabase
           .from("leadership_appointments")
           .select("*")
           .eq("workspace_id", workspaceId)
-          .order("appointed_at", { ascending: false }),
+          .order("appointed_at", { ascending: false })),
       ]);
 
       const firstError =
@@ -283,7 +286,7 @@ export default function LeadershipManager({ community, workspace }) {
   }, [workspaceId, communityId]);
 
   useEffect(() => {
-    loadData();
+    void Promise.resolve().then(() => loadData());
   }, [loadData]);
 
   useEffect(() => {
@@ -340,6 +343,7 @@ export default function LeadershipManager({ community, workspace }) {
   });
 
   async function runSave(action) {
+    if (!canManage) return;
     if (saving) return false;
 
     setSaving(true);
@@ -347,7 +351,8 @@ export default function LeadershipManager({ community, workspace }) {
 
     try {
       await action();
-      await loadData();
+      // Refresh this panel and the related member/group/analytics panels.
+      window.dispatchEvent(new Event('empleader-leadership-changed'));
 
       return true;
     } catch (err) {
@@ -359,6 +364,7 @@ export default function LeadershipManager({ community, workspace }) {
   }
 
   function startCreateRole() {
+    if (!canManage) return;
     setEditingRoleId(null);
     setRoleForm(emptyRole());
     setError("");
@@ -366,6 +372,7 @@ export default function LeadershipManager({ community, workspace }) {
   }
 
   function startEditRole(role) {
+    if (!canManage) return;
     setEditingRoleId(role.id);
 
     setRoleForm({
@@ -481,6 +488,7 @@ export default function LeadershipManager({ community, workspace }) {
   }
 
   function startAppointment() {
+    if (!canManage) return;
     setEditingAppointmentId(null);
     setAppointmentForm(emptyAppointment());
     setError("");
@@ -488,6 +496,7 @@ export default function LeadershipManager({ community, workspace }) {
   }
 
   function startEditAppointment(appointment) {
+    if (!canManage) return;
     setEditingAppointmentId(appointment.id);
 
     setAppointmentForm({
@@ -618,6 +627,7 @@ export default function LeadershipManager({ community, workspace }) {
   // Default roles are created only when explicitly requested.
   // Existing roles are never replaced or deleted.
   async function installDefaultRoles() {
+    if (!canManage) return;
     if (!workspaceId) {
       setError("No workspace selected.");
       return;
@@ -647,10 +657,10 @@ export default function LeadershipManager({ community, workspace }) {
 
     await runSave(async () => {
       // Recheck before insertion to avoid overwriting existing roles.
-      const { data: existing, error: readError } = await supabase
+      const { data: existing, error: readError } = await readAll(supabase
         .from("leadership_roles")
         .select("name")
-        .eq("workspace_id", workspaceId);
+        .eq("workspace_id", workspaceId));
 
       if (readError) throw readError;
 
@@ -1104,7 +1114,7 @@ export default function LeadershipManager({ community, workspace }) {
           className="em-leadership-primary"
           type="button"
           onClick={startAppointment}
-          disabled={loading || saving || roles.length === 0}
+          disabled={!canManage || loading || saving || roles.length === 0}
         >
           + Appoint leader
         </button>
@@ -1248,7 +1258,7 @@ export default function LeadershipManager({ community, workspace }) {
                           <button
                             type="button"
                             className="em-leadership-secondary"
-                            disabled={saving}
+                            disabled={saving || !canManage}
                             onClick={() =>
                               startEditAppointment(appointment)
                             }
@@ -1260,7 +1270,7 @@ export default function LeadershipManager({ community, workspace }) {
                             <button
                               type="button"
                               className="em-leadership-danger"
-                              disabled={saving}
+                              disabled={saving || !canManage}
                               onClick={() =>
                                 completeAppointment(appointment)
                               }
@@ -1288,13 +1298,13 @@ export default function LeadershipManager({ community, workspace }) {
                   <button
                     type="button"
                     className="em-leadership-secondary"
-                    disabled={saving}
+                    disabled={saving || !canManage}
                     onClick={installDefaultRoles}
                   >
                     Install default roles
                   </button>
 
-                  <button
+                  <button disabled={!canManage}
                     className="em-leadership-primary"
                     type="button"
                     onClick={startCreateRole}
@@ -1359,7 +1369,7 @@ export default function LeadershipManager({ community, workspace }) {
                       <button
                         type="button"
                         className="em-leadership-secondary"
-                        onClick={() => startEditRole(role)}
+                        disabled={!canManage} onClick={() => startEditRole(role)}
                       >
                         Edit role
                       </button>
@@ -1368,7 +1378,7 @@ export default function LeadershipManager({ community, workspace }) {
                         <button
                           type="button"
                           className="em-leadership-danger"
-                          disabled={saving}
+                          disabled={saving || !canManage}
                           onClick={() => deleteRole(role)}
                         >
                           Delete
@@ -1523,7 +1533,7 @@ export default function LeadershipManager({ community, workspace }) {
                 <button
                   type="submit"
                   className="em-leadership-primary"
-                  disabled={saving}
+                  disabled={saving || !canManage}
                 >
                   {saving ? "Saving..." : "Save role"}
                 </button>
@@ -1748,7 +1758,7 @@ export default function LeadershipManager({ community, workspace }) {
                 <button
                   type="submit"
                   className="em-leadership-primary"
-                  disabled={saving}
+                  disabled={saving || !canManage}
                 >
                   {saving ? "Saving..." : "Save appointment"}
                 </button>
