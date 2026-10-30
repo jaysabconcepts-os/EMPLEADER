@@ -37,7 +37,7 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     const { default: RegistrationLink } = await server.ssrLoadModule("/src/features/platform/RegistrationLink.jsx");
     const linkControls = renderToStaticMarkup(React.createElement(RegistrationLink, { community: { id: "community-a", name: "Test community" } }));
     assert.match(linkControls, /Community registration portal/);
-    assert.match(linkControls, /all content permissions off/);
+    assert.match(linkControls, /read community messages by default/);
     const workspace = { id: "workspace-a", created_by: "owner" };
     const community = { id: "community-a", name: "Test community" };
     const render = (Component, userId, props = {}) =>
@@ -107,6 +107,12 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     assert.match(deliveredHome, /Messages for you/);
     assert.match(deliveredHome, /Your personal update/);
     assert.ok(!deliveredHome.includes("Have your say"));
+    const { default: MemberMessages } = await server.ssrLoadModule("/src/features/platform/CommunityMessages.jsx");
+    const memberMessages = renderToStaticMarkup(React.createElement(MemberMessages, { community, manager: false }));
+    assert.match(memberMessages, /Your messages/);
+    assert.match(memberMessages, /Your inbox/);
+    assert.ok(!memberMessages.includes("Compose message"));
+    assert.ok(!memberMessages.includes("New message"));
     const screenCases = [
       [
         "/src/features/platform/PlatformShell.jsx",
@@ -184,11 +190,18 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     ];
     for (const [path, props, expected] of screenCases) {
       const { default: Screen } = await server.ssrLoadModule(path);
-      assert.match(
-        renderToStaticMarkup(React.createElement(Screen, props)),
-        expected,
-        path,
-      );
+      let markup;
+      try { markup = renderToStaticMarkup(React.createElement(Screen, props)); }
+      catch (error) { throw new Error(`Unable to render ${path}: ${error.message}`, { cause: error }); }
+      assert.match(markup, expected, path);
+      if (path.endsWith("/CommunityMessages.jsx")) {
+        assert.ok(!markup.includes("Inbox delivery requires"));
+        assert.ok(!markup.includes("WhatsApp"));
+        assert.ok(!markup.includes("Delivery channels"));
+        assert.ok(!markup.includes("Email setup"));
+        assert.ok(!markup.includes("Email delivery"));
+        assert.match(markup, /Send message/);
+      }
     }
     const dashboard = await server.ssrLoadModule("/src/DashboardOverview.jsx");
     assert.match(

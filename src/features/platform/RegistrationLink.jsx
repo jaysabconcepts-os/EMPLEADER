@@ -27,8 +27,8 @@ export default function RegistrationLink({ community }) {
   }
   return <section className="platform-card">
     <h2>Community registration portal</h2>
-    <p>Share a link so people can create an account and join {community.name}. After verifying their email, they appear in Members with all content permissions off. Grant permissions from each member’s Platform access controls.</p>
-    <p>Registration does not enable the Member Portal. Community-wide access settings still apply when you grant permissions.</p>
+    <p>Share a link so people can create an account and join {community.name}. After verifying their email, they appear in Members and can read community messages by default, along with basic community information. Replies stay off until you permit them in Platform access.</p>
+    <p>The community Member Portal must be enabled. Other permissions and explicit access restrictions remain under your control.</p>
     {error && <p role="alert" className="message-error">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <p>{enabled === null ? "Checking registration availability…" : enabled ? "Registration link is active" : "Registration link is disabled"}</p>

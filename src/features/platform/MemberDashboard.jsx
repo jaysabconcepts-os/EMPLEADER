@@ -1,5 +1,5 @@
 import ProfileEditor from "./ProfileEditor";
-export default function MemberDashboard({ profile, home, selected, onOpen, onProfileSaved }) {
+export default function MemberDashboard({ profile, home, selected, onOpen, onMessages, onProfileSaved }) {
   const data = home.data;
   const hasContent = data && (data.messages.length || data.events.length || data.polls.length);
   return <section className="member-home">
@@ -7,7 +7,7 @@ export default function MemberDashboard({ profile, home, selected, onOpen, onPro
       <span className="eyebrow">YOUR PERSONAL SPACE</span>
       <h1>Welcome, {profile.name || "friend"}.</h1>
       <p>{selected && selected.name !== "Your community" ? selected.name : "Your community updates, all in one place."}</p>
-      <button onClick={home.reload}>Refresh updates</button>
+      <div className="member-home-actions"><button className="primary-button" onClick={onMessages}>Open messages</button><button onClick={home.reload}>Refresh updates</button></div>
     </header>
     {data?.error && <p role="status" className="message-availability">{data.error}</p>}
     {!data && <div className="platform-loading" role="status"><span className="loading-orbit" />Loading your updates…</div>}

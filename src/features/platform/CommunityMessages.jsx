@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { call } from "../messaging/api";
+import { supabase } from "../../supabase";
+import { readAll } from "../../data/readAll.mjs";
+import { checkInboxRecipients, inboxMessageStatus } from "./inboxDelivery.mjs";
 import ConversationThread from "../messaging/ConversationThread";
 import AudiencePicker from "./AudiencePicker";
 import { useAudience, useReload } from "./hooks";
@@ -12,7 +15,7 @@ const empty = () => ({
   ids: [],
   scheduledAt: "",
 });
-export default function CommunityMessages({ community, manager }) {
+export default function CommunityMessages({ community, manager, onManageAccess }) {
   const [data, setData] = useState(null),
     [selected, setSelected] = useState(""),
     [draft, setDraft] = useState(empty),
@@ -55,6 +58,18 @@ export default function CommunityMessages({ community, manager }) {
     setError("");
     setNotice("");
     try {
+      if (name === "em_community_message" && args.p_action === "send") {
+        let members = audience.members;
+        if (args.p_audience === "members") members = members.filter((m) => args.p_ids.includes(m.id));
+        if (args.p_audience === "groups") {
+          const { data: links, error } = await readAll(supabase.from("group_members").select("member_id").in("group_id", args.p_ids));
+          if (error) throw error;
+          const ids = new Set((links || []).map((link) => link.member_id));
+          members = members.filter((m) => ids.has(m.id));
+        }
+        if (audience.error) throw new Error("Refresh the member list before sending.");
+        await checkInboxRecipients(community.id, members.map((m) => m.id), call);
+      }
       const result = await call(name, args);
       setNotice(result?.notice || "Saved.");
       reload();
@@ -95,20 +110,18 @@ export default function CommunityMessages({ community, manager }) {
           ? new Date(draft.scheduledAt).toISOString()
           : null,
     });
-    if (result)
+    if (result) {
       setDraft(action === "draft" ? { ...draft, id: result.id } : empty());
+    }
   }
   const conversation = data?.conversations.find((c) => c.id === selected);
   return (
-    <section className="messages-page">
+    <section className={`messages-page ${manager ? "" : "member-messages"}`}>
       <div className="page-heading">
         <div>
           <div className="eyebrow">MESSAGES</div>
-          <h1>{community.name}</h1>
-          <p>
-            Member inbox messages, direct conversations and community
-            broadcasts.
-          </p>
+          <h1>{manager ? community.name : "Your messages"}</h1>
+          <p>{manager ? "Messages and community announcements." : `${community.name} · Messages and announcements shared with you.`}</p>
         </div>
         <button onClick={reload}>Refresh</button>
         {manager && (
@@ -123,10 +136,6 @@ export default function CommunityMessages({ community, manager }) {
           </button>
         )}
       </div>
-      <p className="message-availability">
-        Inbox delivery requires accepted access and enabled announcements.
-        Email, SMS and WhatsApp delivery are not connected.
-      </p>
       {error && (
         <p role="alert" className="message-error">
           {error}
@@ -140,13 +149,14 @@ export default function CommunityMessages({ community, manager }) {
       {audience.error && <p role="alert">{audience.error}</p>}
       <div className="messaging-layout">
         <aside className="conversation-panel">
-          <h2>Conversations</h2>
+          <h2>{manager ? "Conversations" : "Your inbox"}</h2>
           {!data && !error && <p>Loading conversations…</p>}
-          {data && !data.conversations.length && <p>No conversations yet.</p>}
+          {data && !data.conversations.length && <p>{manager ? "No conversations yet." : "Your inbox is clear. Messages and community announcements will appear here."}</p>}
           {data?.conversations.map((c) => (
             <button
               className={`conversation-item ${selected === c.id ? "selected" : ""}`}
               key={c.id}
+              aria-pressed={selected === c.id}
               onClick={() => {
                 setSelected(c.id);
                 setReply("");
@@ -199,7 +209,7 @@ export default function CommunityMessages({ community, manager }) {
                   </button>
                 </form>
               ) : (
-                <p>Replies are disabled.</p>
+                <p className="member-reply-notice">You can read this conversation. Your leader can enable replies for you.</p>
               )}
             </>
           ) : manager ? (
@@ -285,12 +295,12 @@ export default function CommunityMessages({ community, manager }) {
                   >
                     Save inactive schedule
                   </button>
-                  <button className="primary-button">Publish to inboxes</button>
+                  <button className="primary-button">Send message</button>
                 </div>
               </fieldset>
             </form>
           ) : (
-            <p>Select a conversation to read your messages.</p>
+            <div className="member-message-placeholder"><h2>Read your messages</h2><p>Choose a conversation from your inbox to view messages and announcements. When replies are permitted, you can respond here.</p></div>
           )}
         </div>
       </div>
@@ -304,10 +314,11 @@ export default function CommunityMessages({ community, manager }) {
                 <p>{m.body}</p>
                 <small>
                   {new Date(m.created_at).toLocaleString()} ·{" "}
-                  {m.status.replaceAll("_", " ")}
+                  {inboxMessageStatus(m.status)}
                 </small>
               </div>
-              {["draft", "scheduled"].includes(m.status) && (
+              {m.status === "delivery_unavailable" && onManageAccess && <button onClick={onManageAccess}>Review member access</button>}
+              {["draft", "scheduled", "delivery_unavailable"].includes(m.status) && (
                 <button
                   onClick={() => {
                     setSelected("");
@@ -326,7 +337,7 @@ export default function CommunityMessages({ community, manager }) {
                 >
                   {m.status === "draft" && m.community_id === community.id
                     ? "Edit draft"
-                    : "Copy into this community"}
+                    : m.status === "delivery_unavailable" ? "Copy to resend" : "Copy into this community"}
                 </button>
               )}
             </article>

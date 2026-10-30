@@ -31,9 +31,9 @@ test("real failures report refresh errors while preserving successfully delivere
   assert.match(home.error, /could not load/);
 });
 
-test("member navigation includes only populated personal sections in the required order", () => {
-  assert.deepEqual(memberNavigation(null), ["Dashboard", "Communities"]);
-  assert.deepEqual(memberNavigation({ messages: [], events: [], polls: [] }), ["Dashboard", "Communities"]);
+test("member navigation always provides Messages, with activities shown only when populated", () => {
+  assert.deepEqual(memberNavigation(null), ["Dashboard", "Communities", "Messages"]);
+  assert.deepEqual(memberNavigation({ messages: [], events: [], polls: [] }), ["Dashboard", "Communities", "Messages"]);
   assert.deepEqual(memberNavigation({ messages: [{}], events: [], polls: [{}] }), ["Dashboard", "Communities", "Messages", "Activities"]);
-  assert.deepEqual(memberNavigation({ messages: [], events: [{}], polls: [] }), ["Dashboard", "Communities", "Activities"]);
+  assert.deepEqual(memberNavigation({ messages: [], events: [{}], polls: [] }), ["Dashboard", "Communities", "Messages", "Activities"]);
 });

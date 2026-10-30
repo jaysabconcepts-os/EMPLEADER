@@ -436,3 +436,8 @@
 .profile-editor .platform-form { margin-top: 18px; }
 .profile-email { overflow-wrap: anywhere; }
 @media (max-width: 600px) { .member-welcome { padding-top: 12px; } .member-home .platform-card { padding: 20px 16px; } }
+.member-home-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.member-home-actions > button:not(.primary-button) { padding: 10px 14px; border: 1px solid #d3e3d9; border-radius: 10px; background: white; color: #245b43; }
+.member-message-placeholder { padding: 28px 12px; color: #536e60; }
+.member-reply-notice { padding: 14px 16px; border-radius: 10px; background: #f0f5f2; color: #476453; font-size: 13px; }
+.member-messages .conversation-item[aria-pressed="true"] { background: #e4f2e9; border-color: #91bda4; }

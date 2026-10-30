@@ -261,10 +261,10 @@ export default function MemberAccess({ member, community }) {
             <fieldset>
               <legend>Individual permissions</legend>
               {[
-                ["view_info", "View information"],
-                ["view_announcements", "View announcements"],
+                ["view_info", "View community information"],
+                ["view_announcements", "Read messages and announcements"],
                 ["view_activities", "View activities"],
-                ["can_reply", "Reply to messages"],
+                ["can_reply", "Permit replies to messages"],
               ].map(([key, label]) => (
                 <label className="permission-option" key={key}>
                   <input

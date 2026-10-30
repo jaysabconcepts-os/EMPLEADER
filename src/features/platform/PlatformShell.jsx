@@ -44,7 +44,7 @@ export default function PlatformShell({ user, onSignOut }) {
     [tab, setTab] = useState("Overview"),
     [modal, setModal] = useState(false),
     [creating, setCreating] = useState(false),
-    [form, setForm] = useState({ name: "", description: "", portal: false }),
+    [form, setForm] = useState({ name: "", description: "", portal: true }),
     [memberRevision, setMemberRevision] = useState(0);
   const refresh = useCallback(() => setRevision((v) => v + 1), []);
   useEffect(() => {
@@ -115,7 +115,6 @@ export default function PlatformShell({ user, onSignOut }) {
     return memberView ? all.filter((c) => !isManager(c.role) && (!selected || c.id === selected)) : [];
   }, [context, selected, memberView]);
   const memberHome = useMemberHome(memberCommunities);
-  const hasMessages = Boolean(memberHome.data?.messages.length);
   const hasActivities = Boolean(memberHome.data?.events.length || memberHome.data?.polls.length);
   const navigation = memberView ? memberNavigation(memberHome.data) : MAIN_NAVIGATION;
   const canCreateCommunity = !memberView;
@@ -151,7 +150,7 @@ export default function PlatformShell({ user, onSignOut }) {
       });
       select(id);
       setModal(false);
-      setForm({ name: "", description: "", portal: false });
+      setForm({ name: "", description: "", portal: true });
       setPage("Communities");
       refresh();
     } catch (error) {
@@ -195,12 +194,12 @@ export default function PlatformShell({ user, onSignOut }) {
     );
   const tabs = manager
     ? COMMUNITY_TABS
-    : ["Overview", ...(hasMessages ? ["Messages"] : []), ...(hasActivities ? ["Activities"] : [])];
+    : ["Overview", "Messages", ...(hasActivities ? ["Activities"] : [])];
   const dashboard = memberView
-    ? <MemberDashboard profile={context.profile} home={memberHome} selected={community} onOpen={open} onProfileSaved={refresh} />
+    ? <MemberDashboard profile={context.profile} home={memberHome} selected={community} onMessages={() => setPage("Messages")} onOpen={open} onProfileSaved={refresh} />
     : <CommunityDashboard profile={context.profile} communities={communities.filter((c) => isManager(c.role))} selected={community} onOpen={open} onProfileSaved={refresh} />;
   let content;
-  if (page === "Dashboard" || memberView && ((page === "Messages" && !hasMessages) || (page === "Activities" && !hasActivities)))
+  if (page === "Dashboard" || memberView && (page === "Activities" && !hasActivities))
     content = dashboard;
   else if (page === "Communities" && !community)
     content = (
@@ -320,7 +319,7 @@ export default function PlatformShell({ user, onSignOut }) {
             <GroupManager workspace={compatibility} community={community} />
           )}
           {view === "Messages" && (
-            <CommunityMessages community={community} manager={manager} />
+            <CommunityMessages community={community} manager={manager} onManageAccess={manager ? () => open(community, "Members") : undefined} />
           )}
           {view === "Activities" && (
             <Activities community={community} manager={manager} />

@@ -2,7 +2,7 @@ import { MAIN_NAVIGATION } from "./model.mjs";
 
 export function memberNavigation(data) {
   return MAIN_NAVIGATION.filter((item) => {
-    if (item === "Messages") return Boolean(data?.messages.length);
+    if (item === "Messages") return true;
     if (item === "Activities") return Boolean(data?.events.length || data?.polls.length);
     return true;
   });

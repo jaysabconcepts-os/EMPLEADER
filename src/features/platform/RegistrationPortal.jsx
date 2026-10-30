@@ -40,7 +40,7 @@ export default function RegistrationPortal({ token, user, onComplete, onSignOut 
     onComplete();
   }
   if (ready && community && !user) return <>
-    <div className="registration-heading"><span className="eyebrow">COMMUNITY REGISTRATION</span><h1>Join {community.name}</h1><p>Create an account or sign in. After email verification, you’ll join the member list. Your leader grants content access separately.</p></div>
+    <div className="registration-heading"><span className="eyebrow">COMMUNITY REGISTRATION</span><h1>Join {community.name}</h1><p>Create an account or sign in. After email verification, you’ll join the member list. You can read community information, your messages and community announcements. Your leader controls reply permission and access to other content.</p></div>
     <Auth invitationToken={token} invitationKind="join" initialMode="register" collectName />
   </>;
   return <div className="auth-page"><section className="auth-card">
@@ -48,7 +48,7 @@ export default function RegistrationPortal({ token, user, onComplete, onSignOut 
     <h1>{registered ? "You’re on the member list" : community ? `Join ${community.name}` : "Community registration"}</h1>
     {error && <p role="alert" className="message-error">{error}</p>}
     {!ready && <p role="status">Loading community…</p>}
-    {registered ? <><p>Your leader can now grant your permissions. Until then, community content stays restricted.</p><button className="primary-button" onClick={finish}>Continue to EMPLEADER</button></> : user && community ? <>
+    {registered ? <><p>You can view community information, your messages and community announcements when portal access is enabled. Your leader can permit replies and access to other content.</p><button className="primary-button" onClick={finish}>Continue to EMPLEADER</button></> : user && community ? <>
       <p>Joining as {user.email}. Verify your email before joining.</p>
       {joining && <p role="status">Completing your community registration…</p>}
       <form onSubmit={async (e) => { e.preventDefault(); if (busy || joining) return; setBusy(true); setError(""); try { await call("em_register_member", { p_token: token, p_name: name }); setRegistered(true); } catch(e) { setError(e.message); } finally { setBusy(false); } }}>
