@@ -3,18 +3,26 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 test("role-aware screens and recovery form render without contacting Supabase", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = () => {
     throw new Error("Render checks must never contact the live backend");
   };
-  const server = await createServer({
-    server: { middlewareMode: true, hmr: false, ws: false },
-    appType: "custom",
-    optimizeDeps: { noDiscovery: true, include: [] },
-  });
+  // A second Vite configuration must not invalidate the running dev server's
+  // optimized React/Supabase modules and leave browser imports returning 504.
+  const cacheDir = await mkdtemp(join(tmpdir(), "empleader-render-test-"));
+  let server;
   try {
+    server = await createServer({
+      cacheDir,
+      server: { middlewareMode: true, hmr: false, ws: false },
+      appType: "custom",
+      optimizeDeps: { noDiscovery: true, include: [] },
+    });
     const { AccessContext } = await server.ssrLoadModule(
       "/src/features/access/accessContext.js",
     );
@@ -196,7 +204,8 @@ test("role-aware screens and recovery form render without contacting Supabase", 
       /Checking access/,
     );
   } finally {
-    await server.close();
+    await server?.close();
+    await rm(cacheDir, { recursive: true, force: true });
     globalThis.fetch = originalFetch;
   }
 });

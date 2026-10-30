@@ -1,7 +1,8 @@
 # EMPLEADER community platform upgrade
 
-Implemented locally on 30 October 2026. **Not deployed. The database migration
-has not been applied to Supabase.** Earlier production versions remain unchanged.
+Implemented locally on 30 October 2026. **The user applied the database upgrade,
+and the live read-only audit passed.** The user confirmed local workflows work
+and authorized production deployment. Frontend release verification is pending.
 
 ## Features implemented
 
@@ -41,28 +42,17 @@ has not been applied to Supabase.** Earlier production versions remain unchanged
   event/poll state, and deadlines. Disabling a portal does not remove records.
 - Feature-level lazy loading; the previous large-entry-bundle warning is removed.
 
-## Database status and exact blocker
+## Live database verification
 
-The authorized Supabase connection was inspected and reported:
+After the user applied 020 through an authorized administrator session, the
+read-only 021 audit confirmed all eight new tables exist with RLS enabled;
+account, event, poll and participation RPC checks passed; member and conversation
+scope mismatch counts are zero; anonymous account-RPC execution is denied.
+The agent made no live database writes. Do not rerun 020 or older migrations.
 
-- `current_user = supabase_read_only_user`
-- `transaction_read_only = on`
-
-The connected tools expose SQL inspection but **no `apply_migration` capability**.
-No database write credential is configured in the process environment. A browser
-inspection attempt also returned **browser access host unavailable**.
-
-Consequently **zero migrations were applied live**. No production database
-records, tables, policies, functions, or Auth settings were changed. No attempt
-was made to bypass the read-only role or authentication controls.
-
-Executable upgrade: `supabase/review/020_community_platform.sql`.
-Read-only follow-up: `supabase/review/021_community_platform_audit.sql`.
-
-The new UI displays an administrator-setup message if its versioned account RPC
-is unavailable. It does not substitute mock business data or pretend the upgrade
-is installed. Until the migration is applied, a signed-in local preview cannot
-complete the new community workflows against the existing live database.
+The user confirmed the local application workflows work and explicitly approved
+production deployment. This is user acceptance, not automated production browser
+or email-delivery verification.
 
 ## Migration contents
 
@@ -149,10 +139,10 @@ invalid poll options, duplicate votes, cancellation/closure, hidden voter identi
 portal disabling, safe archives, and administrator revocation. It is not a claim
 about live concurrency or actual Supabase Auth email delivery.
 
-Not executed: browser click-through/responsive visual verification, real sign-in
-and confirmation emails, live migration application, production role acceptance,
-concurrent multi-transaction race tests, external provider delivery or deployment.
-The browser host and migration-capable connection are genuine external blockers.
+Not executed by the agent: browser click-through/responsive visual verification,
+real sign-in and confirmation emails, production role acceptance, concurrent
+multi-transaction race tests, or external provider delivery. The user applied the
+live migration and confirmed local workflows; the agent verified the live audit.
 
 ## Source changes and readiness
 
@@ -162,9 +152,9 @@ group manager and conversation components are reused/adapted. Dependencies,
 fixtures/tests, migration/audit SQL and this report are included in the local
 implementation commit.
 
-**Deployment readiness: blocked pending application/verification of 020 and live
-acceptance tests.** Do not push the upgrade to the Vercel-connected production
-branch until those steps are coordinated and production deployment is approved.
+**Deployment readiness: live audit passed, local user acceptance confirmed, and
+production deployment approved.** Final release checks and HTTP verification are
+performed during deployment.
 External message channels and automatic schedule delivery remain unavailable as
 before; these do not affect the implemented member-inbox prototype.
 
