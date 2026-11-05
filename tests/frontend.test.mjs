@@ -96,3 +96,7 @@ test('loading earlier messages retains the earlier cursor and end-of-history fla
 test('large bursts restart pagination instead of hiding an unseen history gap', () => {
   assert.deepEqual(mergeThread(page([1, 2]), page([10, 11], true)), page([10, 11], true));
 });
+test('archived shared posts are removed from previously loaded history', () => {
+  const result = mergeThread(page([1, 2, 3]), { ...page([3, 4]), archived_ids: ['002'] });
+  assert.deepEqual(result.items.map(row => row.id), ['001', '003', '004']);
+});

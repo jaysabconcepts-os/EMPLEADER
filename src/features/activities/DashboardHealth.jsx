@@ -40,7 +40,7 @@ export default function DashboardHealth({ community, onOpen }) {
               ["Members", data.members],
               ["Active", data.active],
               ["Inactive", data.inactive],
-              ["Untracked", data.untracked],
+              ["Insufficient data", data.untracked],
               ["Recorded interactions", data.interactions],
               ["Birthdays · next 7 days", data.birthdays_next_7_days],
               ["Unread notifications", data.unread_notifications],
@@ -54,10 +54,7 @@ export default function DashboardHealth({ community, onOpen }) {
             ))}
           </div>
           <p>
-            Untracked members are excluded from inactivity claims. Prepared scenario
-            interactions do not increase genuine engagement scores.{" "}
-            {data.synthetic_members > 0 &&
-              `${data.synthetic_members} generated sample profiles are included in the same roster. Their provenance and verification tools are available in Community Settings.`}
+            Members without sufficient tracking data are excluded from inactivity classifications.
           </p>
           <div className="composer-actions">
             <button

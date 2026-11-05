@@ -41,10 +41,12 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     const { default: ActivitiesHub } = await server.ssrLoadModule("/src/features/activities/ActivitiesHub.jsx");
     const activityCommunity = {id:"activity-community",name:"Activity community"};
     const adminActivities = renderToStaticMarkup(React.createElement(ActivitiesHub,{community:activityCommunity,manager:true}));
-    for (const label of ['Notifications','Birthdays','Member Engagement','Insights','Follow-ups','Events','Polls']) assert.ok(adminActivities.includes(label));
+    for (const label of ['Posts','Notifications','Birthdays','Member Engagement','Insights','Follow-ups','Events','Polls']) assert.ok(adminActivities.includes(label));
     const memberActivities = renderToStaticMarkup(React.createElement(ActivitiesHub,{community:activityCommunity,manager:false}));
     assert.ok(!memberActivities.includes('Follow-ups'));
     assert.ok(memberActivities.includes('Events'));
+    assert.ok(memberActivities.includes('Posts'));
+    assert.doesNotMatch(adminActivities+memberActivities,/demonstration|synthetic|sample engagement/i);
     const {default: Header} = await server.ssrLoadModule("/src/features/platform/CommunityHeader.jsx");
     assert.ok(!renderToStaticMarkup(React.createElement(Header,{communities:[],community:{...activityCommunity,role:'member'},onNotifications:()=>{}})).includes('aria-label="Notifications'));
     assert.ok(renderToStaticMarkup(React.createElement(Header,{communities:[],community:{...activityCommunity,role:'owner'},onNotifications:()=>{}})).includes('aria-label="Notifications'));

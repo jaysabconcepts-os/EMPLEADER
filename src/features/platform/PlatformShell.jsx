@@ -129,7 +129,7 @@ export default function PlatformShell({ user, onSignOut }) {
     return memberView ? all.filter((c) => !isManager(c.role) && (!selected || c.id === selected)) : [];
   }, [context, selected, memberView]);
   const memberHome = useMemberHome(memberCommunities);
-  const hasActivities = Boolean(memberHome.data?.events.length || memberHome.data?.polls.length);
+  const hasActivities = Boolean(memberHome.data?.events.length || memberHome.data?.polls.length || memberHome.data?.postsAvailable);
   const navigation = memberView ? memberNavigation(memberHome.data) : MAIN_NAVIGATION;
   const canCreateCommunity = !memberView;
 

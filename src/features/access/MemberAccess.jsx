@@ -77,7 +77,7 @@ export function CommunityAccessSettings({ workspace, community, onSaved }) {
               ["view_info", "View community information"],
               ["view_announcements", "View permitted announcements"],
               ["view_activities", "View permitted activities"],
-              ["can_reply", "Send message replies"],
+              ["can_reply", "Create posts and send replies"],
             ].map(([key, label]) => (
               <label className="permission-option" key={key}>
                 <input
@@ -264,7 +264,7 @@ export default function MemberAccess({ member, community }) {
                 ["view_info", "View community information"],
                 ["view_announcements", "Read messages and announcements"],
                 ["view_activities", "View activities"],
-                ["can_reply", "Permit replies to messages"],
+                ["can_reply", "Permit community posts and message replies"],
               ].map(([key, label]) => (
                 <label className="permission-option" key={key}>
                   <input

@@ -20,7 +20,7 @@ test("member home uses only scoped inbox and activities, never leader summaries"
 });
 test("unauthorized sections stay absent without permission warnings", async () => {
   const home = await loadMemberHome(communities, async () => { throw new Error("Not authorized"); });
-  assert.deepEqual(home, { messages: [], events: [], polls: [], error: "" });
+  assert.deepEqual(home, { messages: [], events: [], polls: [], postsAvailable: false, error: "" });
 });
 test("real failures report refresh errors while preserving successfully delivered messages", async () => {
   const home = await loadMemberHome(communities, async (name) => {
@@ -32,6 +32,7 @@ test("real failures report refresh errors while preserving successfully delivere
 });
 
 test("member navigation always provides Messages, with activities shown only when populated", () => {
+  assert.deepEqual(memberNavigation({events:[],polls:[],postsAvailable:true}), ["Dashboard", "Communities", "Messages", "Activities"]);
   assert.deepEqual(memberNavigation(null), ["Dashboard", "Communities", "Messages"]);
   assert.deepEqual(memberNavigation({ messages: [], events: [], polls: [] }), ["Dashboard", "Communities", "Messages"]);
   assert.deepEqual(memberNavigation({ messages: [{}], events: [], polls: [{}] }), ["Dashboard", "Communities", "Messages", "Activities"]);

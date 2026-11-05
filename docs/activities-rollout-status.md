@@ -97,3 +97,9 @@ Prepared and deployed the authorized 30-member roster (16 preserved genuine prof
 ## Unified roster and Activities presentation — 5 November 2026
 
 Replaced repeated per-member generated-profile badges with one clear roster-source notice. All 30 records continue to appear in the same membership list. Moved scenario verification tools and the classification methodology into Community Settings, leaving Member Engagement focused on recorded participation. Prepared sample event/message titles and follow-up provenance remain intact; no database records, consent, permissions, or analytics were changed. Local validation: 117 tests, lint and production build passed.
+
+## Genuine production cleanup and Posts — 5 November 2026
+
+This supersedes the earlier combined-roster presentation. Applied additive migrations 130 and 131, preserved private snapshots, and reversibly separated the reviewed fixture records from live views. New Breed now shows 16 genuine members; all 30 records remain stored. Removed scenario panels and source notices from normal screens, added permission-controlled Posts within Activities, and connected genuine participation totals, filters and member histories. No generated participation is represented as authentic activity. See [implementation and preservation report](production-cleanup.md).
+
+Local verification: 120 tests, lint, production build and whitespace checks pass. Vercel's authenticated configuration confirms GitHub `jaysabconcepts-os/EMPLEADER` and production branch `main`; Supabase production environment values match. Final deployment/live results follow below.

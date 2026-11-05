@@ -3,6 +3,7 @@ import { readAll } from "./data/readAll.mjs";
 import { useAccess } from "./features/access/accessContext";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { supabase } from "./supabase";
+import MemberActivityHistory from "./features/activities/MemberActivityHistory";
 import MemberAccess from "./features/access/MemberAccess";
 import { call } from "./features/messaging/api";
 
@@ -65,17 +66,6 @@ export default function MemberManager({
   const workspaceId = workspace?.id || community?.workspace_id;
 
   const [members, setMembers] = useState([]);
-  const [demoTags, setDemoTags] = useState(null);
-  useEffect(() => {
-    if (!canManage) return;
-    let active = true;
-    const load = () => call("em_demo_overview", {p_community: community.id}).then(data => {
-      if (active) setDemoTags({community: community.id, ids: data.members.map(member => member.id)});
-    }).catch(() => { /* Older deployments retain their existing member view. */ });
-    load();
-    window.addEventListener("empleader-members-changed", load);
-    return () => { active = false; window.removeEventListener("empleader-members-changed", load); };
-  }, [community.id, canManage]);
   const [accessStatuses, setAccessStatuses] = useState({});
   const [accessUnavailable, setAccessUnavailable] = useState(false);
   useEffect(() => {
@@ -759,13 +749,6 @@ export default function MemberManager({
         </button>
       </div>
 
-      {demoTags?.community === community.id && demoTags.ids.length > 0 && (
-        <aside className="platform-card" aria-label="Membership data sources">
-          <strong>One community roster</strong>
-          <p>All {members.length} records appear together. This roster includes {demoTags.ids.length} generated sample profiles; these are not verified registrations. Prepared scenario activity is excluded from genuine participation metrics.</p>
-        </aside>
-      )}
-
       {/* ERRORS */}
 
       {error && !showForm && (
@@ -968,6 +951,7 @@ export default function MemberManager({
               </div>
             )}
 
+            {canManage && <MemberActivityHistory key={selectedMember.id} communityId={community.id} memberId={selectedMember.id} memberName={selectedMember.fullName} />}
             <MemberAccess
               key={selectedMember.id}
               member={selectedMember}

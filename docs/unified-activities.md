@@ -92,3 +92,7 @@ The production Cron run was verified successful at 22:20 UTC on 4 November 2026.
 ## Rollout progress
 
 See [Activities rollout status](activities-rollout-status.md) for the current target/access checks and prepared read-only preflight/verification scripts.
+
+## Genuine participation and Posts extension — 5 November 2026
+
+Migrations 130/131 add Posts, revision-preserving edit/removal, filtered authentic activity readers, member/type/date filtering and paginated member history. The display label for `untracked` is now **Insufficient data**; scoring thresholds and coverage safeguards remain unchanged. Posts use existing shared-message storage and the existing `can_reply` participation permission (now explicitly labelled Create posts and send replies), with community-wide permission and active verified membership checks. Community administrators retain moderation authority. Fixture provenance is retained internally while archived fixtures are excluded from normal production screens. See [production cleanup](production-cleanup.md) for preservation and release details.

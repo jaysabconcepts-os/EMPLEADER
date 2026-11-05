@@ -180,10 +180,4 @@
   }
 }
 
-.demo-label { display:block; color:var(--em-muted,#605e68); font-size:.75rem; }
-.demo-panel { margin-block:20px; }
-.demo-panel td { white-space:normal; min-width:100px; }
-.demo-panel dl>div { display:flex; flex-wrap:wrap; gap:8px; margin-block:8px; }
-.demo-panel dt { font-weight:600; }
-.demo-panel dd { margin:0; }
 .dashboard-health { min-width:0; }

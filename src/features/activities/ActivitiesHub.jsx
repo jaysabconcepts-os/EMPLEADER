@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { call } from "../messaging/api";
+import SharedChannel from "../platform/SharedChannel";
+import MemberActivityHistory from "./MemberActivityHistory";
 import ExistingActivities from "../platform/Activities";
 import { useActivityHub } from "./useActivities";
 import {
@@ -13,6 +15,7 @@ import {
 } from "./model.mjs";
 import "./Activities.css";
 const tabs = [
+  ["posts", "Posts"],
   ["notifications", "Notifications"],
   ["birthdays", "Birthdays"],
   ["engagement", "Member Engagement"],
@@ -31,17 +34,8 @@ export default function ActivitiesHub({
   onMessages,
 }) {
   const [tab, setTab] = useState(
-    initialTab || (manager ? "notifications" : "events"),
+    initialTab || (manager ? "notifications" : "posts"),
   );
-  if (!manager)
-    return (
-      <ExistingActivities
-        community={community}
-        manager={false}
-        initialTab={initialTab}
-        focusId={focusId}
-      />
-    );
   return (
     <section className="activities-hub">
       <div className="page-heading">
@@ -58,7 +52,7 @@ export default function ActivitiesHub({
         className="platform-tabs activity-hub-tabs"
         aria-label="Activities views"
       >
-        {tabs.map(([key, label]) => (
+        {tabs.filter(([key]) => manager || ["posts", "events", "polls"].includes(key)).map(([key, label]) => (
           <button
             key={key}
             aria-current={tab === key ? "page" : undefined}
@@ -68,11 +62,11 @@ export default function ActivitiesHub({
           </button>
         ))}
       </nav>
-      {["events", "polls"].includes(tab) ? (
+      {tab === "posts" ? <SharedChannel key={community.id} communityId={community.id} communityName={community.name} channelName={`${community.name} posts`} postsMode /> : ["events", "polls"].includes(tab) ? (
         <ExistingActivities
           key={tab}
           community={community}
-          manager
+          manager={manager}
           initialTab={tab}
           focusId={focusId}
         />
@@ -602,11 +596,15 @@ function BirthdaySettings({ community, settings, birthdays, update, busy }) {
   );
 }
 function Analytics({ community, data, tab, update, busy, onMessages }) {
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => { const reload=()=>setRefresh(v=>v+1); const timer=setInterval(reload,60000);window.addEventListener("empleader-messages-changed",reload);window.addEventListener("focus",reload);return()=>{clearInterval(timer);window.removeEventListener("empleader-messages-changed",reload);window.removeEventListener("focus",reload);}; }, []);
   const [period, setPeriod] = useState(tab === "followups" ? "90" : "30"),
     [group, setGroup] = useState(""),
+    [member, setMember] = useState(""), [kind, setKind] = useState(""),
+    [directory, setDirectory] = useState([]), [selected, setSelected] = useState(null), [range, setRange] = useState(null),
     [custom, setCustom] = useState({ start: "", end: "" }),
     [members, setMembers] = useState(null),
-    [previous, setPrevious] = useState(null),
+    [previous, setPrevious] = useState(null), [totals, setTotals] = useState({}),
     [error, setError] = useState(""),
     [days, setDays] = useState("30");
   useEffect(() => {
@@ -629,6 +627,7 @@ function Analytics({ community, data, tab, update, busy, onMessages }) {
       p_start: start.toISOString(),
       p_end: end.toISOString(),
       p_group: group || null,
+      p_member: member || null, p_kind: kind || null,
     };
     Promise.resolve().then(() => {
       if (active) {
@@ -637,17 +636,19 @@ function Analytics({ community, data, tab, update, busy, onMessages }) {
       }
     });
     Promise.all([
-      call("em_activity_members", args),
-      call("em_activity_members", {
+      call("em_member_engagement", args),
+      call("em_activity_totals", args),
+      call("em_member_engagement", {
         ...args,
         p_start: new Date(start.getTime() - (end - start)).toISOString(),
         p_end: start.toISOString(),
       }),
     ])
-      .then(([current, prior]) => {
+      .then(([current, totalCounts, prior]) => {
         if (active) {
-          setMembers(current);
+          setMembers(current);setTotals(totalCounts);
           setPrevious(prior);
+          setRange({ start: args.p_start, end: args.p_end });
         }
       })
       .catch((e) => {
@@ -656,7 +657,8 @@ function Analytics({ community, data, tab, update, busy, onMessages }) {
     return () => {
       active = false;
     };
-  }, [community.id, period, group, custom]);
+  }, [community.id, period, group, custom, member, kind, refresh]);
+  useEffect(() => { let active=true; call("em_member_engagement", {p_community:community.id,p_start:new Date(Date.now()-30*86400000).toISOString(),p_end:new Date().toISOString()}).then(rows=>{if(active)setDirectory(rows);}).catch(()=>{}); return()=>{active=false;}; }, [community.id]);
   const stats = summarize(members || []),
     prior = summarize(previous || []);
   const eligible = (members || []).filter((m) => {
@@ -692,6 +694,8 @@ function Analytics({ community, data, tab, update, busy, onMessages }) {
             ))}
           </select>
         </label>
+        <label>Member<select value={member} onChange={e=>{setMembers(null);setMember(e.target.value);}}><option value="">All members</option>{directory.map(m=><option key={m.id} value={m.id}>{m.full_name}</option>)}</select></label>
+        <label>Activity type<select value={kind} onChange={e=>{setMembers(null);setKind(e.target.value);}}><option value="">All activities</option>{[["post","Posts"],["reply","Comments and replies"],["poll","Poll participation"],["rsvp","Event participation"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
         <label>
           Period
           <select
@@ -754,6 +758,7 @@ function Analytics({ community, data, tab, update, busy, onMessages }) {
           <div className="activity-stat-grid">
             {[
               ["Total members", stats.total],
+              ...[["Posts","posts"],["Replies","replies"],["Poll participation","polls"],["Event participation","rsvps"]].map(([label,key])=>[label,totals[key]||0]),
               ...Object.entries(labels).map(([k, v]) => [v, stats[k]]),
               [
                 "Participation rate",
@@ -775,7 +780,7 @@ function Analytics({ community, data, tab, update, busy, onMessages }) {
             <>
 
               <h2>Most active members</h2>
-              <MemberTable
+              <MemberTable onSelect={setSelected} communityName={community.name}
                 members={[...members]
                   .filter((m) => m.total > 0)
                   .sort(
@@ -789,7 +794,8 @@ function Analytics({ community, data, tab, update, busy, onMessages }) {
               <button onClick={() => setShowAll(!showAll)}>
                 {showAll ? "Show first 50" : "Show all members"}
               </button>
-              <MemberTable members={showAll ? members : members.slice(0, 50)} />
+              <MemberTable members={showAll ? members : members.slice(0, 50)} onSelect={setSelected} communityName={community.name} />
+              {selected && range && <MemberActivityHistory key={selected.id+range.start+range.end+kind} communityId={community.id} memberId={selected.id} memberName={selected.full_name} start={range.start} end={range.end} kind={kind||null} />}
             </>
           )}
           {tab === "insights" && (
@@ -904,7 +910,7 @@ function Analytics({ community, data, tab, update, busy, onMessages }) {
     </>
   );
 }
-function MemberTable({ members }) {
+function MemberTable({ members, onSelect, communityName }) {
   return (
     <div className="table-scroll platform-card">
       <table>
@@ -912,9 +918,11 @@ function MemberTable({ members }) {
           <tr>
             {[
               "Member",
+              "Community",
               "Classification",
               "Interactions / score",
-              "Messages / replies",
+              "Posts",
+              "Replies",
               "Poll votes",
               "RSVPs",
               "Active days",
@@ -927,10 +935,11 @@ function MemberTable({ members }) {
         <tbody>
           {members.map((m) => (
             <tr key={m.id}>
-              <td>{m.full_name}</td>
+              <td><button className="shared-reply-button" onClick={()=>onSelect(m)}>{m.full_name}</button></td>
+              <td>{communityName}</td>
               <td>{labels[m.classification]}</td>
               <td>{m.total}</td>
-              <td>{m.messages}</td>
+              <td>{m.posts}</td><td>{m.replies}</td>
               <td>{m.polls}</td>
               <td>{m.rsvps}</td>
               <td>{m.days}</td>

@@ -11,7 +11,7 @@ export const labels = {
   active: "Active",
   less_active: "Less active",
   inactive: "Inactive",
-  untracked: "Untracked",
+  untracked: "Insufficient data",
 };
 export const defaultTemplate = `Happy Birthday, {first_name}! 🎉🎂
 
