@@ -89,3 +89,7 @@ Deployed 4 November 2026 to https://empleader-71ma9vpff-james-ce1c.vercel.app. O
 ## Mobile popup top alignment correction
 
 Deployed 4 November 2026: the mobile notification preview is horizontally centered 92px below the viewport top, just below the mobile header. Viewport clearance and bounded scrolling are preserved. Verified the production entry and updated CSS return HTTP 200. Lint, build, and Vercel release checks passed. This supersedes vertical centering.
+
+## New Breed demonstration release — 5 November 2026
+
+Prepared and deployed the authorized 30-member roster (16 preserved genuine profiles, 14 labelled synthetic additions), six events, three polls, announcement examples, explicit scenario analytics, and actual live-account functional checks. See [completion report](demonstration-completion.md) for exact execution evidence, demographic conflicts, source/deployment references, and responsive acceptance limits.

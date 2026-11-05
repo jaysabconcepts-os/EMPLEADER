@@ -1,0 +1,56 @@
+{
+  "tables": [
+    {
+      "rls": true,
+      "name": "em_demo_interactions",
+      "anonymous_read": false,
+      "authenticated_read": false
+    },
+    {
+      "rls": true,
+      "name": "em_demo_members",
+      "anonymous_read": false,
+      "authenticated_read": false
+    },
+    {
+      "rls": true,
+      "name": "em_demo_objects",
+      "anonymous_read": false,
+      "authenticated_read": false
+    },
+    {
+      "rls": true,
+      "name": "em_demo_test_runs",
+      "anonymous_read": false,
+      "authenticated_read": false
+    }
+  ],
+  "preserved": {
+    "access": true,
+    "groups": true,
+    "members": true,
+    "birthdays": true,
+    "group_members": true,
+    "birthday_settings": true
+  },
+  "verified_at": "2026-11-05T04:26:58.420379+00:00",
+  "demo_objects": {
+    "poll": 3,
+    "event": 6,
+    "announcement": 5
+  },
+  "total_members": 30,
+  "synthetic_members": 14,
+  "external_deliveries": 0,
+  "synthetic_validation": {
+    "male": 7,
+    "count": 14,
+    "female": 7,
+    "maximum_age": 25,
+    "minimum_age": 19,
+    "valid_phones": 14,
+    "unique_phones": 14,
+    "example_emails": 14,
+    "birthday_opt_ins": 0
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "objects": {
+    "poll": 3,
+    "event": 6,
+    "announcement": 6,
+    "direct_message": 1
+  },
+  "test_runs": [
+    {
+      "results": {
+        "poll_id": "28e33115-d536-46d3-87d3-0e8a5053365a",
+        "event_id": "135100ba-ccf2-4a03-8fca-19c186825559",
+        "poll_vote": "pass",
+        "executed_at": "2026-11-05T04:30:45.596973+00:00",
+        "poll_results": {
+          "recorded_votes": 1
+        },
+        "test_member_id": "3a4b4eb6-2760-4665-a40e-ee34a113f415",
+        "rsvp_submission": "pass",
+        "duplicate_vote_blocked": "pass",
+        "external_messages_sent": 0,
+        "direct_inbox_publication": "pass",
+        "notification_deduplication": "pass",
+        "community_message_publication": "pass",
+        "rsvp_repeat_updates_one_record": "pass"
+      },
+      "run_key": "79277a15-f786-403b-b813-f3ebfec7104b",
+      "executed_at": "2026-11-05T04:30:45.596973+00:00"
+    }
+  ],
+  "repeat_seed": {
+    "added": 0,
+    "total": 30,
+    "before": 30,
+    "synthetic_members": 14,
+    "auth_users_created": 0,
+    "external_messages_sent": 0
+  },
+  "verified_at": "2026-11-05T04:35:21.928205+00:00",
+  "total_members": 30,
+  "native_test_rsvps": 1,
+  "native_test_votes": 1,
+  "external_deliveries": 0,
+  "phone_prefixes_generated": {
+    "024": 6,
+    "053": 2,
+    "055": 6
+  },
+  "duplicate_notification_keys": 0,
+  "birthday_notification_exists": true,
+  "upcoming_synthetic_birthdays": 3
+}

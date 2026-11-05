@@ -62,7 +62,7 @@ The actual read-only anonymous production checks are recorded in docs/rollout/de
 
 The live account check button calls em_demo_verify using the current authenticated owner session. It invokes the existing RSVP and vote functions, verifies repeat RSVP behavior and duplicate-vote prevention, publishes a private in-app message and a labelled community announcement, checks deduplication, and records results/execution time in em_demo_test_runs. It uses only controlled content and the owner's own synthetic test persona. Reusing a run key returns its existing results without duplicating messages. Buttons that record a simulation are explicitly separate from this live verification action.
 
-Production execution evidence, final Git references, deployment URL, preservation checks, and mobile acceptance will be recorded in the final demonstration report after completion. Any unexecuted acceptance scenario must stay labelled pending.
+Production execution evidence, source/deployment references, preservation checks, and responsive acceptance limits are recorded in [the completion report](demonstration-completion.md). Unexecuted acceptance scenarios remain labelled pending.
 
 ## External delivery and removal
 
