@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { call } from "../messaging/api";
+import RegistrationQr from "./RegistrationQr.jsx";
 
 export default function RegistrationLink({ community }) {
   const [enabled, setEnabled] = useState(null);
@@ -22,7 +23,7 @@ export default function RegistrationLink({ community }) {
       const data = await call("em_registration_link", { p_community: community.id, p_action: action });
       setEnabled(data.enabled);
       setLink(data.token ? `${window.location.origin}/?join=${data.token}` : "");
-      setNotice(action === "disable" ? "Registration link disabled. Existing members are unchanged." : "Link created. Copy it now; the full link is not stored for retrieval.");
+      setNotice(action === "disable" ? "Registration link disabled. Existing members are unchanged." : "Link created. Copy the link or download its QR code now.");
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   return <section className="platform-card">
@@ -39,6 +40,7 @@ export default function RegistrationLink({ community }) {
     {link && <div className="invitation-link">
       <label>Community sign-up link<input aria-label="Community sign-up link" readOnly value={link} onFocus={(e) => e.target.select()} /></label>
       <button onClick={async () => { try { await navigator.clipboard.writeText(link); setNotice("Registration link copied."); } catch { setError("Select the link and copy it manually."); } }}>Copy registration link</button>
+      {!busy && <RegistrationQr key={link} link={link} communityName={community.name} />}
     </div>}
   </section>;
 }

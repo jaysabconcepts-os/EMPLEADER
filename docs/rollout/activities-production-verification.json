@@ -1,0 +1,149 @@
+{
+  "tables": [
+    {
+      "rls": true,
+      "name": "em_activity_notifications",
+      "present": true,
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "rls": true,
+      "name": "em_notification_reads",
+      "present": true,
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "rls": true,
+      "name": "em_notification_preferences",
+      "present": true,
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "rls": true,
+      "name": "em_member_birthdays",
+      "present": true,
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "rls": true,
+      "name": "em_birthday_settings",
+      "present": true,
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "rls": true,
+      "name": "em_birthday_deliveries",
+      "present": true,
+      "anon_select": false,
+      "authenticated_select": false
+    },
+    {
+      "rls": true,
+      "name": "em_followups",
+      "present": true,
+      "anon_select": false,
+      "authenticated_select": false
+    }
+  ],
+  "checked_at": "2026-11-04T22:15:42.736728+00:00",
+  "cron_installed": false,
+  "public_rpc_security": [
+    {
+      "function": "em_activity_hub",
+      "anon_execute": false,
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": true
+    },
+    {
+      "function": "em_activity_insights",
+      "anon_execute": false,
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": true
+    },
+    {
+      "function": "em_activity_members",
+      "anon_execute": false,
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": true
+    },
+    {
+      "function": "em_activity_update",
+      "anon_execute": false,
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": true
+    },
+    {
+      "function": "em_followup_conversation",
+      "anon_execute": false,
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": true
+    },
+    {
+      "function": "em_get_member_birthday",
+      "anon_execute": false,
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": true
+    },
+    {
+      "function": "em_my_birthday_preferences",
+      "anon_execute": false,
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": true
+    },
+    {
+      "function": "em_run_activity_jobs",
+      "anon_execute": false,
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": false
+    },
+    {
+      "function": "em_save_activity_member",
+      "anon_execute": false,
+      "configuration": [
+        "search_path=\"\""
+      ],
+      "service_execute": true,
+      "security_definer": true,
+      "authenticated_execute": true
+    }
+  ],
+  "private_client_execution": [],
+  "automatic_greetings_enabled": 0
+}

@@ -1,4 +1,7 @@
 const paths = {
+  Church: "M4 21V11l8-6 8 6v10H4 M12 2v6 M9 4h6 M9 21v-6h6v6",
+  Groups: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
+  Polls: "M4 21V10h4v11 M10 21V3h4v18 M16 21v-7h4v7",
   Plus: "M12 5v14 M5 12h14",
   Profile: "M20 21v-2a7 7 0 0 0-14 0v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
   Dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",

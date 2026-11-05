@@ -3,7 +3,12 @@
 The user applied migration 080 and authorized production deployment. The live
 read-only audit passed all six boolean checks, with zero scope mismatches and
 zero initial assignments. The agent made no live assignments or database writes.
-Frontend release verification is pending during preparation of this release.
+Production frontend verification completed on 30 October 2026 (Africa/Accra).
+Vercel reports deployment `dpl_6PRNm7469mgYSPifC8xbbNdBpyXH` Ready, created at
+19:20 UTC and aliased to https://empleader.vercel.app. The live group-management
+asset includes the administrator controls and both management RPC calls. The
+home page and SPA fallback routes `/communities` and `/messages` return HTTP 200.
+These checks verify published assets and routing, not authenticated role behavior.
 
 ## Assignment and authority
 
@@ -55,6 +60,7 @@ history loss, removal/re-addition, portal disabling and announcement restriction
 Offline rendering covers the administration controls. Existing shared-message
 privacy, pagination and activity-announcement tests continue to pass.
 
-Live migration/assignments, multi-transaction concurrency, real authenticated
+Migration 080 and its live read-only audit were previously confirmed as described
+above. Live assignment acceptance, multi-transaction concurrency, real authenticated
 browser acceptance and mobile visual checks remain outstanding. Group admins do
 not gain event/poll creation, membership editing, group settings, or moderation.

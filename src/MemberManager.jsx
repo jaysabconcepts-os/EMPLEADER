@@ -20,6 +20,7 @@ function emptyForm() {
     email: "",
     phone: "",
     dateOfBirth: "",
+    birthdayMonth: "", birthdayDay: "", birthdayConsent: false,
     dateJoined: today(),
   };
 }
@@ -64,6 +65,17 @@ export default function MemberManager({
   const workspaceId = workspace?.id || community?.workspace_id;
 
   const [members, setMembers] = useState([]);
+  const [demoTags, setDemoTags] = useState(null);
+  useEffect(() => {
+    if (!canManage) return;
+    let active = true;
+    const load = () => call("em_demo_overview", {p_community: community.id}).then(data => {
+      if (active) setDemoTags({community: community.id, ids: data.members.map(member => member.id)});
+    }).catch(() => { /* Older deployments retain their existing member view. */ });
+    load();
+    window.addEventListener("empleader-members-changed", load);
+    return () => { active = false; window.removeEventListener("empleader-members-changed", load); };
+  }, [community.id, canManage]);
   const [accessStatuses, setAccessStatuses] = useState({});
   const [accessUnavailable, setAccessUnavailable] = useState(false);
   useEffect(() => {
@@ -349,8 +361,12 @@ export default function MemberManager({
   // EDIT MEMBER
   // ========================================
 
-  function startEdit(member) {
+  async function startEdit(member) {
     if (!canManage) return;
+    setError("");
+    let birthday;
+    try { birthday = await call("em_get_member_birthday", {p_community: community.id, p_member: member.id}); }
+    catch (e) { setError(e.message); return; }
     setEditingId(member.id);
 
     setForm({
@@ -358,6 +374,7 @@ export default function MemberManager({
       email: member.email || "",
       phone: member.phone || "",
       dateOfBirth: member.dateOfBirth || "",
+      birthdayMonth: birthday?.month || "", birthdayDay: birthday?.day || "", birthdayConsent: birthday?.opted_in || false,
       dateJoined: member.dateJoined || today(),
     });
 
@@ -405,24 +422,14 @@ export default function MemberManager({
       phone: form.phone.trim() || null,
       date_of_birth: form.dateOfBirth || null,
       date_joined: form.dateJoined || null,
+      birthday: {month: form.birthdayMonth ? Number(form.birthdayMonth) : (form.dateOfBirth ? Number(form.dateOfBirth.slice(5,7)) : null), day: form.birthdayDay ? Number(form.birthdayDay) : (form.dateOfBirth ? Number(form.dateOfBirth.slice(8,10)) : null), opted_in: form.birthdayConsent},
     };
 
     try {
       if (editingId) {
         // UPDATE EXISTING MEMBER
 
-        const { data, error: updateError } = await supabase
-          .from("members")
-          .update(values)
-          .eq("id", editingId)
-          .eq("community_id", community.id)
-          .eq("workspace_id", workspaceId)
-          .select(
-            "id, community_id, full_name, email, phone, date_of_birth, date_joined",
-          )
-          .single();
-
-        if (updateError) throw updateError;
+        const data = await call("em_save_activity_member", { p_community: community.id, p_member: editingId, p_data: values });
 
         const updatedMember = mapMember(data);
 
@@ -434,19 +441,7 @@ export default function MemberManager({
       } else {
         // CREATE NEW MEMBER
 
-        const { data, error: insertError } = await supabase
-          .from("members")
-          .insert({
-            ...values,
-            community_id: community.id,
-            workspace_id: workspaceId,
-          })
-          .select(
-            "id, community_id, full_name, email, phone, date_of_birth, date_joined",
-          )
-          .single();
-
-        if (insertError) throw insertError;
+        const data = await call("em_save_activity_member", { p_community: community.id, p_member: null, p_data: values });
 
         const newMember = mapMember(data);
 
@@ -545,8 +540,8 @@ export default function MemberManager({
     },
 
     primaryButton: {
-      background: "#007aff",
-      color: "#ffffff",
+      background: "var(--em-primary, #007aff)",
+      color: "var(--em-primary-ink, #ffffff)",
       border: "none",
       borderRadius: 11,
       padding: "12px 17px",
@@ -741,7 +736,7 @@ export default function MemberManager({
   // ========================================
 
   return (
-    <div style={styles.container}>
+    <div className="em-members" style={styles.container}>
       {/* HEADER */}
 
       <div style={styles.header}>
@@ -829,6 +824,7 @@ export default function MemberManager({
                   }}
                 >
                   {member.fullName}
+                  {demoTags?.community === community.id && demoTags.ids.includes(member.id) && <small className="demo-label">Synthetic demonstration profile</small>}
                   <small
                     style={{
                       display: "block",
@@ -1066,13 +1062,19 @@ export default function MemberManager({
                       max={key === "dateOfBirth" ? today() : undefined}
                       onChange={(event) => {
                         if (key === "phone" && !isPhoneInput(event.target.value)) return;
-                        setForm((previous) => ({ ...previous, [key]: event.target.value }));
+                        setForm((previous) => ({ ...previous, [key]: event.target.value, ...(key === "dateOfBirth" && event.target.value ? {birthdayMonth: Number(event.target.value.slice(5,7)), birthdayDay: Number(event.target.value.slice(8,10))} : {}) }));
                       }}
                     />
                   </div>
                 ))}
               </div>
 
+              <fieldset disabled={saving}><legend>Private birthday preferences</legend>
+                <p>Birth year is optional. Enter month and day, or use the full date above. Visible only to authorized administrators.</p>
+                <label>Birthday month<input type="number" min="1" max="12" value={form.birthdayMonth} onChange={e=>setForm({...form,birthdayMonth:e.target.value})}/></label>
+                <label>Birthday day<input type="number" min="1" max="31" value={form.birthdayDay} onChange={e=>setForm({...form,birthdayDay:e.target.value})}/></label>
+                <label><input type="checkbox" checked={form.birthdayConsent} onChange={e=>setForm({...form,birthdayConsent:e.target.checked})}/> Member explicitly consented to automatic birthday greetings</label>
+              </fieldset>
               <div style={styles.actions}>
                 <button
                   type="button"

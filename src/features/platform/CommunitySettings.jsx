@@ -5,6 +5,7 @@ import { requestInvitationEmail } from "./invitationEmail.mjs";
 import { CommunityAccessSettings } from "../access/MemberAccess";
 import { useReload } from "./hooks";
 import RegistrationLink from "./RegistrationLink";
+import CommunityAvatarSettings from "./CommunityAvatarSettings.jsx";
 export default function CommunitySettings({ community, user, onSaved }) {
   const [name, setName] = useState(community.name),
     [description, setDescription] = useState(community.description || ""),
@@ -85,7 +86,7 @@ export default function CommunitySettings({ community, user, onSaved }) {
     });
   }
   return (
-    <section className="platform-section">
+    <section className="platform-section community-settings">
       <h1>Community settings</h1>
       {error && (
         <p role="alert" className="message-error">
@@ -97,6 +98,7 @@ export default function CommunitySettings({ community, user, onSaved }) {
           {notice}
         </p>
       )}
+      <CommunityAvatarSettings key={`logo-${community.id}`} community={community} onSaved={onSaved} />
       <form className="platform-card platform-form" onSubmit={save}>
         <fieldset disabled={busy}>
           <legend>Community details</legend>
@@ -138,7 +140,7 @@ export default function CommunitySettings({ community, user, onSaved }) {
           }}
         />
       </div>
-      <RegistrationLink community={community} />
+      <RegistrationLink key={`registration-${community.id}`} community={community} />
       <section className="platform-card">
         <h2>Members &amp; Administrators</h2>
         <p>

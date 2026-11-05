@@ -1,0 +1,150 @@
+{
+  "database": "postgres",
+  "checked_at": "2026-11-04T22:13:57.053736+00:00",
+  "cron_installed": false,
+  "migration_state": "Activities RPC absent; inspect prerequisites before applying 110",
+  "required_columns": [
+    {
+      "table": "members",
+      "column": "date_of_birth",
+      "present": true
+    },
+    {
+      "table": "members",
+      "column": "archived_at",
+      "present": true
+    },
+    {
+      "table": "members",
+      "column": "community_id",
+      "present": true
+    },
+    {
+      "table": "em_messages",
+      "column": "community_id",
+      "present": true
+    },
+    {
+      "table": "em_messages",
+      "column": "audience_type",
+      "present": true
+    },
+    {
+      "table": "em_messages",
+      "column": "audience_ids",
+      "present": true
+    },
+    {
+      "table": "em_member_access",
+      "column": "updated_at",
+      "present": true
+    },
+    {
+      "table": "em_shared_messages",
+      "column": "legacy_message_id",
+      "present": true
+    },
+    {
+      "table": "em_polls",
+      "column": "anonymous",
+      "present": true
+    }
+  ],
+  "prerequisite_tables": [
+    {
+      "name": "members",
+      "present": true
+    },
+    {
+      "name": "communities",
+      "present": true
+    },
+    {
+      "name": "groups",
+      "present": true
+    },
+    {
+      "name": "group_members",
+      "present": true
+    },
+    {
+      "name": "em_community_memberships",
+      "present": true
+    },
+    {
+      "name": "em_community_settings",
+      "present": true
+    },
+    {
+      "name": "em_member_access",
+      "present": true
+    },
+    {
+      "name": "em_shared_messages",
+      "present": true
+    },
+    {
+      "name": "em_replies",
+      "present": true
+    },
+    {
+      "name": "em_conversations",
+      "present": true
+    },
+    {
+      "name": "em_messages",
+      "present": true
+    },
+    {
+      "name": "em_message_recipients",
+      "present": true
+    },
+    {
+      "name": "em_deliveries",
+      "present": true
+    },
+    {
+      "name": "em_messaging_audit",
+      "present": true
+    },
+    {
+      "name": "em_events",
+      "present": true
+    },
+    {
+      "name": "em_event_rsvps",
+      "present": true
+    },
+    {
+      "name": "em_polls",
+      "present": true
+    },
+    {
+      "name": "em_poll_votes",
+      "present": true
+    }
+  ],
+  "prerequisite_functions": [
+    {
+      "present": true,
+      "signature": "em_private.manage_community(uuid)"
+    },
+    {
+      "present": true,
+      "signature": "em_private.inbox_enabled(uuid)"
+    },
+    {
+      "present": true,
+      "signature": "public.em_import_members(uuid,jsonb)"
+    },
+    {
+      "present": true,
+      "signature": "public.em_account_context()"
+    },
+    {
+      "present": true,
+      "signature": "public.em_community_message(uuid,text,text,text,uuid[],text,uuid,timestamp with time zone)"
+    }
+  ],
+  "existing_activity_tables": []
+}

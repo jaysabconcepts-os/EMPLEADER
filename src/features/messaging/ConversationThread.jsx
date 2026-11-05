@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import ProfileAvatar from "../platform/ProfileAvatar";
 import { call } from './api';
 import { mergeThread } from './thread.mjs';
 
@@ -32,7 +33,7 @@ export default function ConversationThread({ conversationId, revision, community
   return <div className="conversation-thread" aria-live="polite">
     {error && <p role="alert" className="message-error">{error}</p>}
     {page.has_more && <button className="text-button" disabled={busy} onClick={older}>{busy ? 'Loading…' : 'Load earlier messages'}</button>}
-    {page.items.map(item => <article className={`message-bubble ${item.is_leader ? 'from-leader' : ''}`} key={item.id}><strong>{item.is_leader ? communityName : 'Member'}</strong>{item.subject && <h3>{item.subject}</h3>}<p>{item.body}</p><time>{new Date(item.created_at).toLocaleString()}</time></article>)}
+    {page.items.map(item => <article className={`message-bubble ${item.is_leader ? 'from-leader' : ''}`} key={item.id}><span className="chat-sender"><ProfileAvatar name={item.is_leader ? communityName : item.sender_name || 'Member'} image={item.sender_image} /><strong>{item.is_leader ? communityName : item.sender_name || 'Member'}</strong></span>{item.subject && <h3>{item.subject}</h3>}<p>{item.body}</p><time>{new Date(item.created_at).toLocaleString()}</time></article>)}
     {!page.items.length && !error && <p role="status">{loading ? 'Loading messages…' : 'No inbox messages yet.'}</p>}
   </div>;
 }

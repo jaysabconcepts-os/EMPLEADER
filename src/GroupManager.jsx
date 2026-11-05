@@ -369,7 +369,7 @@ export default function GroupManager({ community, workspace }) {
         }
         .em-groups button{cursor:pointer;font:inherit}
         .em-groups-primary{
-          background:#007aff;color:white;border:0;
+          background:var(--em-primary,#007aff);color:var(--em-primary-ink,white);border:0;
           padding:12px 18px;border-radius:11px;
           font-size:13px;font-weight:600
         }
@@ -379,7 +379,7 @@ export default function GroupManager({ community, workspace }) {
           border:1px solid var(--account-line,#e5e5ea);background:var(--account-surface,white);border-radius:13px
         }
         .em-groups-item.active{
-          border-color:#007aff;background:var(--account-selected,#f4f9ff)
+          border-color:var(--em-focus,#007aff);background:var(--account-selected,#f4f9ff)
         }
         .em-groups-item strong{display:block;margin-bottom:6px}
         .em-groups-item small{color:var(--account-muted,#86868b)}

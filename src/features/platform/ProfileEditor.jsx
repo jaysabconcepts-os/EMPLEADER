@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ProfilePictureSettings from "./ProfilePictureSettings";
 import { call } from "../messaging/api";
 export default function ProfileEditor({ profile, onSaved, expanded = false }) {
   const [name, setName] = useState(profile.name || ""),
@@ -7,7 +8,7 @@ export default function ProfileEditor({ profile, onSaved, expanded = false }) {
   return (
     <details className="platform-card profile-editor" open={expanded || undefined}>
       <summary>Your profile</summary>
-      <p>Update the name shown on your account.</p>
+      <ProfilePictureSettings key={profile.email || "account"} profile={profile} onSaved={onSaved} />
       {profile.email && <p className="profile-email">Sign-in email: {profile.email}</p>}
       <form
         className="platform-form"

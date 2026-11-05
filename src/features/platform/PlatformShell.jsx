@@ -11,12 +11,15 @@ import { AccessContext } from "../access/accessContext";
 const MemberManager = lazy(() => import("../../MemberManager"));
 const GroupManager = lazy(() => import("../../GroupManager"));
 import { call } from "../messaging/api";
-const Activities = lazy(() => import("./Activities"));
+const Activities = lazy(() => import("../activities/ActivitiesHub"));
 const CommunityMessages = lazy(() => import("./MessagesDashboard"));
 const CommunitySettings = lazy(() => import("./CommunitySettings"));
 import CommunityDashboard from "./CommunityDashboard";
 import AccountSettings from "./AccountSettings";
+import AppNavigation from "./AppNavigation";
+import MobileNavigation from "./MobileNavigation";
 import CommunityHeader from "./CommunityHeader";
+import CommunityAvatar from "./CommunityAvatar";
 import { readTheme, saveTheme } from "./appearance.mjs";
 import MemberDashboard from "./MemberDashboard";
 import { useMemberHome } from "./useMemberHome";
@@ -28,7 +31,6 @@ import {
   isManager,
   platformAccess,
 } from "./model.mjs";
-import PlatformIcon from "./PlatformIcon";
 function savedCommunity(userId) {
   try {
     return localStorage.getItem(`empleader_community_${userId}`);
@@ -76,7 +78,10 @@ export default function PlatformShell({ user, onSignOut }) {
         setError("Community platform APIs are not available.");
         return;
       }
-      setContext({ ...data, hasMemberIdentity: identity.error ? true : Boolean(identity.data) });
+      const branding = await supabase.rpc("em_community_avatars");
+      if (!active) return;
+      const decorated = data.communities.map(c => ({ ...c, avatar: branding.error ? null : branding.data?.[c.id] || null }));
+      setContext({ ...data, communities: decorated, hasMemberIdentity: identity.error ? true : Boolean(identity.data) });
       setError("");
       setMissing(false);
       setSelected((id) =>
@@ -153,7 +158,7 @@ export default function PlatformShell({ user, onSignOut }) {
   function open(c, target = "Overview", options = {}) {
     select(c.id);
     setTab(target);
-    setDestination(options);
+    setDestination({ ...options, navigationKey: Date.now() });
     setPage("Communities");
   }
   async function create(event) {
@@ -247,7 +252,7 @@ export default function PlatformShell({ user, onSignOut }) {
               key={c.id}
               onClick={() => open(c)}
             >
-              <span className="community-avatar">{c.name.slice(0, 1)}</span>
+              <CommunityAvatar community={c} />
               <h2>{c.name}</h2>
               <p>{c.description}</p>
               <span className="access-badge">{c.role}</span>
@@ -343,7 +348,7 @@ export default function PlatformShell({ user, onSignOut }) {
             <CommunityMessages key={`${community.id}-${destination.conversationId || destination.messageSpace || "community"}-${destination.groupId || "all"}`} initialConversationId={destination.conversationId} initialSpace={destination.messageSpace} initialGroupId={destination.groupId} community={community} manager={manager} onManageGroups={manager ? () => open(community, "Groups") : undefined} onManageAccess={manager ? () => open(community, "Members") : undefined} />
           )}
           {view === "Activities" && (
-            <Activities key={`${community.id}-${destination.activityTab || "events"}-${destination.itemId || "all"}`} community={community} manager={manager} initialTab={destination.activityTab} focusId={destination.itemId} />
+            <Activities key={`${community.id}-${destination.activityTab || "events"}-${destination.itemId || "all"}-${destination.navigationKey || "initial"}`} community={community} manager={manager} initialTab={destination.activityTab} focusId={destination.itemId} onMessages={(conversationId) => open(community, "Messages", { conversationId, messageSpace: "private" })} />
           )}
           {view === "Settings" && manager && (
             <CommunitySettings
@@ -360,41 +365,9 @@ export default function PlatformShell({ user, onSignOut }) {
     <AccessContext.Provider value={access}>
       <div className="app-shell community-platform" data-density={density} data-theme={theme}>
         <a className="platform-skip-link" href="#main-content">Skip to content</a>
-        <aside className="sidebar">
-          <div className="sidebar-top">
-            <button className="brand" onClick={() => setPage("Dashboard")}>
-              <span className="brand-symbol">E</span>
-              <span className="brand-name">EMPLEADER</span>
-            </button>
-          </div>
-          <div className="sidebar-content">
-            <div className="nav-section-label">{memberView ? "MY COMMUNITY" : "YOUR COMMUNITY"}</div>
-            <nav className="sidebar-nav" aria-label="Main navigation">
-              {navigation.map((item) => (
-                <button
-                  className={`nav-item ${page === item ? "active" : ""}`}
-                  key={item}
-                  aria-current={page === item ? "page" : undefined}
-                  onClick={() => setPage(item)}
-                >
-                  <span aria-hidden="true" className="platform-nav-symbol">
-                    <PlatformIcon name={item} />
-                  </span>
-                  {item}
-                </button>
-              ))}
-            </nav>
-          </div>
-          <footer className="sidebar-footer">
-            <button className={`sidebar-profile-button ${page === "Profile" ? "active" : ""}`} onClick={() => setPage("Profile")} aria-current={page === "Profile" ? "page" : undefined} aria-label="Open your profile and settings">
-              <span className="account-avatar" aria-hidden="true">{(context.profile.name || user.email || "U").slice(0, 1).toUpperCase()}</span>
-              <span className="profile-details"><strong>{context.profile.name || user.email}</strong><span>Profile &amp; settings</span></span>
-              <span aria-hidden="true">↗</span>
-            </button>
-          </footer>
-        </aside>
+        <AppNavigation navigation={navigation} page={page} onNavigate={setPage} name={context.profile.name} image={context.profile.image} email={user.email} />
         <div className="main-layout">
-          <CommunityHeader page={page} community={community} communities={communities} canCreate={canCreateCommunity} creating={modal} onSelect={select} onCreate={() => setModal(true)} onSignOut={signOut} />
+          <CommunityHeader page={page} community={community} communities={communities} canCreate={canCreateCommunity} creating={modal} onSelect={select} onCreate={() => setModal(true)} onSignOut={signOut} onNotifications={() => open(community, "Activities", { activityTab: "notifications" })} />
           <main className="main-content" id="main-content" tabIndex={-1}>
             {error && (
               <p role="alert" className="message-error">
@@ -408,20 +381,7 @@ export default function PlatformShell({ user, onSignOut }) {
             </Suspense>
           </main>
         </div>
-        <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-          {navigation.map((item) => (
-            <button
-              key={item}
-              className={`nav-item ${page === item ? "active" : ""}`}
-              aria-current={page === item ? "page" : undefined}
-              onClick={() => setPage(item)}
-            >
-              <span aria-hidden="true"><PlatformIcon name={item} /></span>
-              <span>{item}</span>
-            </button>
-          ))}
-          <button className={`nav-item ${page === "Profile" ? "active" : ""}`} aria-current={page === "Profile" ? "page" : undefined} onClick={() => setPage("Profile")}><PlatformIcon name="Profile" /><span>Profile</span></button>
-        </nav>
+        <MobileNavigation navigation={navigation} page={page} onNavigate={setPage} />
         {modal && (
           <div className="platform-modal-overlay">
             <section

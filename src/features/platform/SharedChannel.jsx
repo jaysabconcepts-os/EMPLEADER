@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import ProfileAvatar from "./ProfileAvatar";
 import { call } from "../messaging/api";
 import { mergeThread } from "../messaging/thread.mjs";
 const emptyPage = () => ({ items: [], cursor: null, has_more: false, can_post: false, can_reply: false });
@@ -57,7 +58,7 @@ export default function SharedChannel({ communityId, communityName, groupId = nu
     {page.has_more && <button disabled={olderBusy} onClick={older}>{olderBusy ? "Loading…" : "Load earlier messages"}</button>}
     <div className="shared-message-list">
       {page.items.map((item) => <article className={`shared-message ${item.is_leader ? "shared-announcement" : "shared-response"}`} key={item.id}>
-        <header><strong>{item.is_leader ? communityName : item.sender_name}{item.own ? " · You" : ""}</strong><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time></header>
+        <header><span className="chat-sender"><ProfileAvatar name={item.is_leader ? communityName : item.sender_name} image={item.sender_image} /><strong>{item.is_leader ? communityName : item.sender_name}{item.own ? " · You" : ""}</strong></span><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time></header>
         {item.parent_id && <div className="shared-reply-context">Reply to: {item.parent_subject || item.parent_preview || "Community post"}</div>}
         {item.subject && <h3>{item.subject}</h3>}<p>{item.body}</p>
         {page.can_reply && <button className="shared-reply-button" onClick={() => { setReplyTo({ id: item.parent_id || item.id, label: item.parent_subject || item.subject || item.parent_preview || item.body.slice(0, 100) }); setSubject(""); compose.current?.focus(); }}>Reply</button>}

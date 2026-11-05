@@ -47,7 +47,7 @@ export default function MemberImport({ community, onComplete }) {
       <h2>Import members</h2>
       <p>
         Upload a CSV with headers
-        full_name,email,phone,date_joined,date_of_birth. Dates use YYYY-MM-DD. Phone numbers use digits only, optionally starting with +.
+        full_name,email,phone,date_joined,date_of_birth,birthday_month,birthday_day,birthday_opted_in. Dates use YYYY-MM-DD. Birth year is optional: use birthday_month and birthday_day. Consent defaults to false; use true only with explicit member consent. Phone numbers use digits only, optionally starting with +.
         Up to 500 rows; existing community emails are skipped. Review before
         importing.
       </p>

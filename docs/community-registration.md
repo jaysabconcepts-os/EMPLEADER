@@ -90,3 +90,19 @@ do not grant tools. Profile editing changes the account display name, not the
 community member record or verified login email. No new schema change is required
 for this dashboard. Final local validation: 58 tests, lint and production build
 passed. Production browser sign-in and email delivery remain manual checks.
+
+## Downloadable registration QR
+
+The local frontend now generates a black-and-white PNG QR code when a registration
+link is created or replaced. The Download QR code action saves a high-resolution
+image named for the community. Generation happens inside the app; the link is not
+sent to an external QR service. Scanning opens the same existing registration URL
+and retains email verification and onboarding rules.
+
+The full token is still not retrievable after leaving the screen: download the
+code or copy the link while it is displayed. Replacing the link invalidates prior
+QR codes, and disabling the link hides the current QR. Switching communities
+resets the link panel. No database migration is required for QR generation.
+
+Automated tests independently decode generated PNGs and compare their contents
+with the complete signup URL, including replacement tokens.

@@ -12,6 +12,7 @@ import "./App.css";
 import "./Dashboard.css";
 import "./features/messaging/Messages.css";
 import "./features/platform/Platform.css";
+import "./features/platform/Design.css";
 function invitation() {
   const hash = new URLSearchParams(window.location.hash.slice(1)),
     query = new URLSearchParams(window.location.search);

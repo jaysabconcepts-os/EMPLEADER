@@ -1,0 +1,56 @@
+{
+  "executed_at": "2026-11-05T04:23:02.955Z",
+  "environment": "production; anonymous, read-only",
+  "results": [
+    {
+      "test": "anonymous em_demo_overview",
+      "status": "pass",
+      "code": "42501"
+    },
+    {
+      "test": "anonymous em_community_health",
+      "status": "pass",
+      "code": "42501"
+    },
+    {
+      "test": "anonymous direct em_demo_members",
+      "status": "pass",
+      "code": "42501"
+    },
+    {
+      "test": "anonymous direct em_demo_objects",
+      "status": "pass",
+      "code": "42501"
+    },
+    {
+      "test": "anonymous direct em_demo_interactions",
+      "status": "pass",
+      "code": "42501"
+    },
+    {
+      "test": "anonymous direct em_demo_test_runs",
+      "status": "pass",
+      "code": "42501"
+    },
+    {
+      "test": "/assets/index-D1zhvETQ.js",
+      "status": "pass",
+      "http": 200
+    },
+    {
+      "test": "/assets/rolldown-runtime-WkwZ5CU-.js",
+      "status": "pass",
+      "http": 200
+    },
+    {
+      "test": "/assets/readAll-C_5_wj1g.js",
+      "status": "pass",
+      "http": 200
+    },
+    {
+      "test": "/assets/index-Ce3ifwJ2.css",
+      "status": "pass",
+      "http": 200
+    }
+  ]
+}

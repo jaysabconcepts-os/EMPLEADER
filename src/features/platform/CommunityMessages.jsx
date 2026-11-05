@@ -1,3 +1,4 @@
+import ProfileAvatar from "./ProfileAvatar";
 import { useEffect, useState } from "react";
 import { call } from "../messaging/api";
 import { supabase } from "../../supabase";
@@ -162,6 +163,7 @@ export default function CommunityMessages({ community, manager, onManageAccess, 
                 act("em_mark_conversation_read", { p_conversation: c.id });
               }}
             >
+              <ProfileAvatar name={manager ? c.member_name : community.name} image={manager ? c.member_image : community.avatar?.value} />
               <span>
                 <strong>{manager ? c.member_name : community.name}</strong>
                 <small>{c.preview || "Open conversation"}</small>

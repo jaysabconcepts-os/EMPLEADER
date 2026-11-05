@@ -1,0 +1,27 @@
+{
+  "job": [
+    {
+      "jobid": 1,
+      "active": true,
+      "jobname": "empleader-unified-activities",
+      "schedule": "*/5 * * * *"
+    }
+  ],
+  "runs": [
+    {
+      "status": "succeeded",
+      "end_time": "2026-11-04T22:20:00.158279+00:00",
+      "start_time": "2026-11-04T22:20:00.113672+00:00",
+      "return_message": "1 row"
+    }
+  ],
+  "counts": {
+    "polls": 0,
+    "events": 1,
+    "members": 21,
+    "messages": 7,
+    "communities": 2
+  },
+  "consented_members": 0,
+  "settings_disabled": true
+}

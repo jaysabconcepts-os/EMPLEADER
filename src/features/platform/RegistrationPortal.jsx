@@ -40,7 +40,7 @@ export default function RegistrationPortal({ token, user, onComplete, onSignOut 
     onComplete();
   }
   if (ready && community && !user) return <>
-    <div className="registration-heading"><span className="eyebrow">COMMUNITY REGISTRATION</span><h1>Join {community.name}</h1><p>Create an account or sign in. After email verification, you’ll join the member list. You can read community information, your messages and community announcements. Your leader controls reply permission and access to other content.</p></div>
+    <div className="registration-heading"><span className="eyebrow">COMMUNITY REGISTRATION</span><h1>Join {community.name}</h1></div>
     <Auth invitationToken={token} invitationKind="join" initialMode="register" collectName />
   </>;
   return <div className="auth-page"><section className="auth-card">

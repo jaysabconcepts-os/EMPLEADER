@@ -38,6 +38,16 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     const linkControls = renderToStaticMarkup(React.createElement(RegistrationLink, { community: { id: "community-a", name: "Test community" } }));
     assert.match(linkControls, /Community registration portal/);
     assert.match(linkControls, /read community messages by default/);
+    const { default: ActivitiesHub } = await server.ssrLoadModule("/src/features/activities/ActivitiesHub.jsx");
+    const activityCommunity = {id:"activity-community",name:"Activity community"};
+    const adminActivities = renderToStaticMarkup(React.createElement(ActivitiesHub,{community:activityCommunity,manager:true}));
+    for (const label of ['Notifications','Birthdays','Member Engagement','Insights','Follow-ups','Events','Polls']) assert.ok(adminActivities.includes(label));
+    const memberActivities = renderToStaticMarkup(React.createElement(ActivitiesHub,{community:activityCommunity,manager:false}));
+    assert.ok(!memberActivities.includes('Follow-ups'));
+    assert.ok(memberActivities.includes('Events'));
+    const {default: Header} = await server.ssrLoadModule("/src/features/platform/CommunityHeader.jsx");
+    assert.ok(!renderToStaticMarkup(React.createElement(Header,{communities:[],community:{...activityCommunity,role:'member'},onNotifications:()=>{}})).includes('aria-label="Notifications'));
+    assert.ok(renderToStaticMarkup(React.createElement(Header,{communities:[],community:{...activityCommunity,role:'owner'},onNotifications:()=>{}})).includes('aria-label="Notifications'));
     const workspace = { id: "workspace-a", created_by: "owner" };
     const community = { id: "community-a", name: "Test community" };
     const render = (Component, userId, props = {}) =>
@@ -146,7 +156,7 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     }
     const { default: CommunityHeader } = await server.ssrLoadModule("/src/features/platform/CommunityHeader.jsx");
     const mobileHeader = renderToStaticMarkup(React.createElement(CommunityHeader, { page: "Dashboard", community, communities: [community], canCreate: true, creating: false }));
-    assert.ok(!mobileHeader.includes("EMPLEADER"));
+    assert.ok(!mobileHeader.includes("mobile-brand"));
     assert.match(mobileHeader, /aria-label="Create community"/);
     assert.match(mobileHeader, /aria-haspopup="dialog"/);
     assert.match(mobileHeader, /aria-label="Selected community"/);

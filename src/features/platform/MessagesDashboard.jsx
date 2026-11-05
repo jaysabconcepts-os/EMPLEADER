@@ -18,11 +18,10 @@ export default function MessagesDashboard({ community, manager, onManageAccess, 
   }, [load, invalidate]);
   const group = channels?.groups.find((item) => item.id === groupId);
   return <section className="communication-dashboard">
-    <header className="page-heading"><div><div className="eyebrow">COMMUNICATION</div><h1>{manager ? "Community communication" : "Your messages"}</h1><p>{community.name} · Shared channels and private conversations.</p></div></header>
     <nav className="platform-tabs communication-tabs" aria-label="Message spaces">
       {[["community","Community"],["groups","Groups"],["private","Private messages"]].map(([key,label]) => <button key={key} aria-current={space === key ? "page" : undefined} onClick={() => setSpace(key)}>{label}{key === "community" && channels?.community.unread>0 && <span className="member-unread">{channels.community.unread}</span>}{key === "groups" && channels?.groups.some((g)=>g.unread>0) && <span className="member-unread">{channels.groups.reduce((n,g)=>n+Number(g.unread),0)}</span>}</button>)}
     </nav>
-    {space === "private" ? <><p className="communication-privacy-note">Private messages are visible only to the recipient and authorized leaders. Earlier inbox broadcasts are preserved here.</p><CommunityMessages community={community} manager={manager} onManageAccess={onManageAccess} initialConversationId={initialConversationId} embedded /></> : <>
+    {space === "private" ? <><p className="communication-privacy-note">Only the recipient and authorized leaders can see these messages.</p><CommunityMessages community={community} manager={manager} onManageAccess={onManageAccess} initialConversationId={initialConversationId} embedded /></> : <>
       {error && <div className="platform-card"><h2>Shared channels are unavailable</h2><p role="alert">{error}</p><p>Your existing private inbox remains available under Private messages.</p><button onClick={load}>Retry</button></div>}
       {!channels && !error && <p role="status">Loading your channels…</p>}
       {space === "community" && channels?.community && <SharedChannel key={`${community.id}-community`} communityId={community.id} communityName={community.name} channelName={channels.community.name} onChanged={load} />}

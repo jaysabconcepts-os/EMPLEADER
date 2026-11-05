@@ -71,6 +71,7 @@ export function parseMemberCSV(source) {
     "phone",
     "date_joined",
     "date_of_birth",
+    "birthday_month", "birthday_day", "birthday_opted_in",
   ];
   if (
     !headers.includes("full_name") ||
@@ -105,6 +106,11 @@ export function parseMemberCSV(source) {
         throw new Error(
           `Row ${index + 2}: ${key} must be a valid YYYY-MM-DD date.`,
         );
+    if (result.birthday_month || result.birthday_day) {
+      const month=Number(result.birthday_month), day=Number(result.birthday_day);
+      if (!Number.isInteger(month) || !Number.isInteger(day) || month<1 || month>12 || day<1 || day>new Date(Date.UTC(2000,month,0)).getUTCDate()) throw new Error(`Row ${index+2}: invalid birthday month/day.`);
+    }
+    if (result.birthday_opted_in && !['true','false'].includes(result.birthday_opted_in)) throw new Error(`Row ${index+2}: birthday_opted_in must be true or false.`);
     return result;
   });
 }
