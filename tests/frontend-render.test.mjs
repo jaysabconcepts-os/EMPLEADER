@@ -46,6 +46,10 @@ test("role-aware screens and recovery form render without contacting Supabase", 
     assert.ok(!memberActivities.includes('Follow-ups'));
     assert.ok(memberActivities.includes('Events'));
     assert.ok(memberActivities.includes('Posts'));
+    const postsOnly=renderToStaticMarkup(React.createElement(ActivitiesHub,{community:activityCommunity,manager:false,memberAccess:{posts:true,events:false}}));
+    assert.match(postsOnly,/Dreamers|Activity community posts/);assert.doesNotMatch(postsOnly,/>Events<|>Polls<|Follow-ups/);
+    const eventsOnly=renderToStaticMarkup(React.createElement(ActivitiesHub,{community:activityCommunity,manager:false,memberAccess:{posts:false,events:true}}));
+    assert.match(eventsOnly,/>Events</);assert.doesNotMatch(eventsOnly,/>Posts</);
     assert.doesNotMatch(adminActivities+memberActivities,/demonstration|synthetic|sample engagement/i);
     const {default: Header} = await server.ssrLoadModule("/src/features/platform/CommunityHeader.jsx");
     assert.ok(!renderToStaticMarkup(React.createElement(Header,{communities:[],community:{...activityCommunity,role:'member'},onNotifications:()=>{}})).includes('aria-label="Notifications'));

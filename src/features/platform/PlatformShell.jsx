@@ -129,7 +129,7 @@ export default function PlatformShell({ user, onSignOut }) {
     return memberView ? all.filter((c) => !isManager(c.role) && (!selected || c.id === selected)) : [];
   }, [context, selected, memberView]);
   const memberHome = useMemberHome(memberCommunities);
-  const hasActivities = Boolean(memberHome.data?.events.length || memberHome.data?.polls.length || memberHome.data?.postsAvailable);
+  const hasActivities = Boolean(memberHome.data?.events.length || memberHome.data?.polls.length || memberHome.data?.postsAvailable || memberHome.data?.activitiesAvailable);
   const navigation = memberView ? memberNavigation(memberHome.data) : MAIN_NAVIGATION;
   const canCreateCommunity = !memberView;
 
@@ -348,7 +348,7 @@ export default function PlatformShell({ user, onSignOut }) {
             <CommunityMessages key={`${community.id}-${destination.conversationId || destination.messageSpace || "community"}-${destination.groupId || "all"}`} initialConversationId={destination.conversationId} initialSpace={destination.messageSpace} initialGroupId={destination.groupId} community={community} manager={manager} onManageGroups={manager ? () => open(community, "Groups") : undefined} onManageAccess={manager ? () => open(community, "Members") : undefined} />
           )}
           {view === "Activities" && (
-            <Activities key={`${community.id}-${destination.activityTab || "events"}-${destination.itemId || "all"}-${destination.navigationKey || "initial"}`} community={community} manager={manager} initialTab={destination.activityTab} focusId={destination.itemId} onMessages={(conversationId) => open(community, "Messages", { conversationId, messageSpace: "private" })} />
+            <Activities key={`${community.id}-${destination.activityTab || "events"}-${destination.itemId || "all"}-${destination.navigationKey || "initial"}`} community={community} manager={manager} memberAccess={memberHome.data?.activityAccess?.[community.id]} initialTab={destination.activityTab} focusId={destination.itemId} onMessages={(conversationId) => open(community, "Messages", { conversationId, messageSpace: "private" })} />
           )}
           {view === "Settings" && manager && (
             <CommunitySettings

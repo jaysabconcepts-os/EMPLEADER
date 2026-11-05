@@ -29,13 +29,16 @@ const stamp = (value) =>
 export default function ActivitiesHub({
   community,
   manager,
+  memberAccess,
   initialTab,
   focusId,
   onMessages,
 }) {
-  const [tab, setTab] = useState(
+  const visibleTabs = tabs.filter(([key]) => manager || (key === "posts" ? memberAccess?.posts !== false : ["events", "polls"].includes(key) && memberAccess?.events !== false));
+  const [chosenTab, setTab] = useState(
     initialTab || (manager ? "notifications" : "posts"),
   );
+  const tab = visibleTabs.some(([key]) => key === chosenTab) ? chosenTab : visibleTabs[0]?.[0];
   return (
     <section className="activities-hub">
       <div className="page-heading">
@@ -52,7 +55,7 @@ export default function ActivitiesHub({
         className="platform-tabs activity-hub-tabs"
         aria-label="Activities views"
       >
-        {tabs.filter(([key]) => manager || ["posts", "events", "polls"].includes(key)).map(([key, label]) => (
+        {visibleTabs.map(([key, label]) => (
           <button
             key={key}
             aria-current={tab === key ? "page" : undefined}
@@ -62,7 +65,7 @@ export default function ActivitiesHub({
           </button>
         ))}
       </nav>
-      {tab === "posts" ? <SharedChannel key={community.id} communityId={community.id} communityName={community.name} channelName={`${community.name} posts`} postsMode /> : ["events", "polls"].includes(tab) ? (
+      {!tab ? <div className="platform-card"><h2>No activities available</h2><p>Your permitted community updates will appear here.</p></div> : tab === "posts" ? <SharedChannel key={community.id} communityId={community.id} communityName={community.name} channelName={`${community.name} posts`} postsMode /> : ["events", "polls"].includes(tab) ? (
         <ExistingActivities
           key={tab}
           community={community}
