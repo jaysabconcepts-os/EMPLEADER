@@ -181,3 +181,9 @@
 }
 
 .dashboard-health { min-width:0; }
+
+/* Keep the additional engagement filters within their existing mobile cards. */
+.activity-filters :is(input, select) { width:100%; min-width:0; max-width:100%; }
+@media (max-width:480px) {
+  .activity-filters label { flex-basis:100%; min-width:0; }
+}

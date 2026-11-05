@@ -364,3 +364,8 @@ body { background:#fff; }
 .audience-selected { display:flex; flex-wrap:wrap; gap:8px; }
 .community-platform[data-theme] .audience-selected button { padding:8px 12px; background:var(--em-violet-soft); color:var(--em-text); border:1px solid var(--em-line); border-radius:6px; overflow-wrap:anywhere; }
 .community-platform[data-theme] .audience-result-count { margin:0; font-size:12px; }
+@media (max-width:768px) {
+  .community-platform[data-theme] .topbar-actions { min-width:0; max-width:100%; }
+  .community-platform[data-theme] .community-switcher { flex:1 1 0; }
+  .community-platform[data-theme] .community-switcher select { min-width:0; }
+}

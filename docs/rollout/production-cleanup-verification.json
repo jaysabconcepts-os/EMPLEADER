@@ -1,0 +1,150 @@
+{
+  "cron": [
+    {
+      "active": true,
+      "jobname": "empleader-unified-activities",
+      "schedule": "*/5 * * * *"
+    }
+  ],
+  "tables": [
+    {
+      "rls": true,
+      "name": "em_fixture_archive_audit",
+      "anon_select": false,
+      "client_select": false
+    },
+    {
+      "rls": true,
+      "name": "em_post_revisions",
+      "anon_select": false,
+      "client_select": false
+    }
+  ],
+  "functions": [
+    {
+      "name": "em_activity_totals",
+      "anon_execute": false,
+      "client_execute": true,
+      "security_definer": true
+    },
+    {
+      "name": "em_archive_post",
+      "anon_execute": false,
+      "client_execute": true,
+      "security_definer": true
+    },
+    {
+      "name": "em_archive_reviewed_fixtures",
+      "anon_execute": false,
+      "client_execute": false,
+      "security_definer": true
+    },
+    {
+      "name": "em_demo_interact",
+      "anon_execute": false,
+      "client_execute": false,
+      "security_definer": true
+    },
+    {
+      "name": "em_demo_overview",
+      "anon_execute": false,
+      "client_execute": false,
+      "security_definer": true
+    },
+    {
+      "name": "em_demo_verify",
+      "anon_execute": false,
+      "client_execute": false,
+      "security_definer": true
+    },
+    {
+      "name": "em_edit_post",
+      "anon_execute": false,
+      "client_execute": true,
+      "security_definer": true
+    },
+    {
+      "name": "em_member_activity_history",
+      "anon_execute": false,
+      "client_execute": true,
+      "security_definer": true
+    },
+    {
+      "name": "em_member_engagement",
+      "anon_execute": false,
+      "client_execute": true,
+      "security_definer": true
+    },
+    {
+      "name": "em_post_feed",
+      "anon_execute": false,
+      "client_execute": true,
+      "security_definer": true
+    },
+    {
+      "name": "em_publish_post",
+      "anon_execute": false,
+      "client_execute": true,
+      "security_definer": true
+    }
+  ],
+  "new_breed": {
+    "live_members": 16,
+    "stored_members": 30
+  },
+  "checked_at": "2026-11-05T09:14:56.938254+00:00",
+  "latest_job": [
+    {
+      "status": "succeeded",
+      "end_time": "2026-11-05T09:10:00.177364+00:00",
+      "start_time": "2026-11-05T09:10:00.113345+00:00"
+    },
+    {
+      "status": "succeeded",
+      "end_time": "2026-11-05T09:05:00.244907+00:00",
+      "start_time": "2026-11-05T09:05:00.171825+00:00"
+    }
+  ],
+  "archive_batches": [
+    {
+      "kind": "followup",
+      "count": 4,
+      "batch_id": "936b51c0-dba4-4784-898a-e28364e13e78"
+    },
+    {
+      "kind": "group_description",
+      "count": 5,
+      "batch_id": "936b51c0-dba4-4784-898a-e28364e13e78"
+    },
+    {
+      "kind": "direct_message",
+      "count": 1,
+      "batch_id": "936b51c0-dba4-4784-898a-e28364e13e78"
+    },
+    {
+      "kind": "event",
+      "count": 6,
+      "batch_id": "936b51c0-dba4-4784-898a-e28364e13e78"
+    },
+    {
+      "kind": "member",
+      "count": 14,
+      "batch_id": "936b51c0-dba4-4784-898a-e28364e13e78"
+    },
+    {
+      "kind": "notification",
+      "count": 4,
+      "batch_id": "936b51c0-dba4-4784-898a-e28364e13e78"
+    },
+    {
+      "kind": "poll",
+      "count": 3,
+      "batch_id": "936b51c0-dba4-4784-898a-e28364e13e78"
+    },
+    {
+      "kind": "announcement",
+      "count": 6,
+      "batch_id": "936b51c0-dba4-4784-898a-e28364e13e78"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "members": {
+    "before": 48,
+    "after": 48,
+    "unchanged": 34,
+    "reviewed_archived": 14
+  },
+  "access": {
+    "before": 5,
+    "after": 5,
+    "unchanged": 5,
+    "reviewed_archived": 0
+  },
+  "posts": {
+    "before": 8,
+    "after": 8,
+    "unchanged": 2,
+    "reviewed_archived": 6
+  },
+  "messages": {
+    "before": 8,
+    "after": 8,
+    "unchanged": 7,
+    "reviewed_archived": 1
+  },
+  "events": {
+    "before": 7,
+    "after": 7,
+    "unchanged": 1,
+    "reviewed_archived": 6
+  },
+  "polls": {
+    "before": 3,
+    "after": 3,
+    "unchanged": 0,
+    "reviewed_archived": 3
+  },
+  "votes": {
+    "before": 1,
+    "after": 1,
+    "unchanged": 1,
+    "reviewed_archived": 0
+  },
+  "rsvps": {
+    "before": 1,
+    "after": 1,
+    "unchanged": 1,
+    "reviewed_archived": 0
+  },
+  "group_members": {
+    "before": 18,
+    "after": 18,
+    "unchanged": 18,
+    "reviewed_archived": 0
+  },
+  "genuine_records_preserved": true,
+  "hard_deleted": 0
+}

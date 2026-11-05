@@ -1,0 +1,29 @@
+{
+  "checked_at": "2026-11-05T09:18:44.996Z",
+  "url": "https://empleader.vercel.app",
+  "entry_status": 200,
+  "expected_entry": "assets/index-DNT2-_IL.js",
+  "cache_control": "public, max-age=0, must-revalidate",
+  "matching_assets": [
+    {
+      "path": "ActivitiesHub-DP4BIWgt.js",
+      "status": 200
+    },
+    {
+      "path": "CommunitySettings-Cnk1nLT8.js",
+      "status": 200
+    },
+    {
+      "path": "MemberManager-C_nOtFvT.js",
+      "status": 200
+    },
+    {
+      "path": "index-DNT2-_IL.js",
+      "status": 200
+    },
+    {
+      "path": "index-DU3dTCTJ.css",
+      "status": 200
+    }
+  ]
+}
