@@ -93,3 +93,7 @@ Deployed 4 November 2026: the mobile notification preview is horizontally center
 ## New Breed demonstration release — 5 November 2026
 
 Prepared and deployed the authorized 30-member roster (16 preserved genuine profiles, 14 labelled synthetic additions), six events, three polls, announcement examples, explicit scenario analytics, and actual live-account functional checks. See [completion report](demonstration-completion.md) for exact execution evidence, demographic conflicts, source/deployment references, and responsive acceptance limits.
+
+## Unified roster and Activities presentation — 5 November 2026
+
+Replaced repeated per-member generated-profile badges with one clear roster-source notice. All 30 records continue to appear in the same membership list. Moved scenario verification tools and the classification methodology into Community Settings, leaving Member Engagement focused on recorded participation. Prepared sample event/message titles and follow-up provenance remain intact; no database records, consent, permissions, or analytics were changed. Local validation: 117 tests, lint and production build passed.

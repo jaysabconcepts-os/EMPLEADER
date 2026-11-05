@@ -759,6 +759,13 @@ export default function MemberManager({
         </button>
       </div>
 
+      {demoTags?.community === community.id && demoTags.ids.length > 0 && (
+        <aside className="platform-card" aria-label="Membership data sources">
+          <strong>One community roster</strong>
+          <p>All {members.length} records appear together. This roster includes {demoTags.ids.length} generated sample profiles; these are not verified registrations. Prepared scenario activity is excluded from genuine participation metrics.</p>
+        </aside>
+      )}
+
       {/* ERRORS */}
 
       {error && !showForm && (
@@ -824,7 +831,6 @@ export default function MemberManager({
                   }}
                 >
                   {member.fullName}
-                  {demoTags?.community === community.id && demoTags.ids.includes(member.id) && <small className="demo-label">Synthetic demonstration profile</small>}
                   <small
                     style={{
                       display: "block",

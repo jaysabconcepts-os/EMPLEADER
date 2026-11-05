@@ -54,10 +54,10 @@ export default function DashboardHealth({ community, onOpen }) {
             ))}
           </div>
           <p>
-            Untracked members are excluded from inactivity claims. Demonstration
+            Untracked members are excluded from inactivity claims. Prepared scenario
             interactions do not increase genuine engagement scores.{" "}
             {data.synthetic_members > 0 &&
-              `${data.synthetic_members} synthetic profiles are included in membership; their labelled scenarios are available in Member Engagement.`}
+              `${data.synthetic_members} generated sample profiles are included in the same roster. Their provenance and verification tools are available in Community Settings.`}
           </p>
           <div className="composer-actions">
             <button

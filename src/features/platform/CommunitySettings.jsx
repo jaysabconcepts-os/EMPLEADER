@@ -1,3 +1,5 @@
+import EngagementMethodology from "../activities/EngagementMethodology";
+import Demonstration from "../activities/Demonstration";
 import { useEffect, useState } from "react";
 import { call } from "../messaging/api";
 import { supabase } from "../../supabase";
@@ -256,6 +258,8 @@ export default function CommunitySettings({ community, user, onSaved }) {
           </>
         )}
       </section>
+      <EngagementMethodology />
+      <details className="platform-card"><summary>Verification tools and data sources</summary><Demonstration community={community} /></details>
     </section>
   );
 }
