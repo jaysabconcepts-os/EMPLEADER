@@ -1,28 +1,28 @@
 {
-  "checked_at": "2026-11-05T09:18:44.996Z",
+  "checked_at": "2026-11-05T09:30:19.477Z",
   "url": "https://empleader.vercel.app",
   "entry_status": 200,
-  "expected_entry": "assets/index-DNT2-_IL.js",
+  "expected_entry": "assets/index-CVYDpZOv.js",
   "cache_control": "public, max-age=0, must-revalidate",
   "matching_assets": [
     {
-      "path": "ActivitiesHub-DP4BIWgt.js",
+      "path": "ActivitiesHub-P3kMjJTA.js",
       "status": 200
     },
     {
-      "path": "CommunitySettings-Cnk1nLT8.js",
+      "path": "CommunitySettings-BsAHp4ik.js",
       "status": 200
     },
     {
-      "path": "MemberManager-C_nOtFvT.js",
+      "path": "MemberManager-CFbdFi64.js",
       "status": 200
     },
     {
-      "path": "index-DNT2-_IL.js",
+      "path": "index-CKGWEz_3.css",
       "status": 200
     },
     {
-      "path": "index-DU3dTCTJ.css",
+      "path": "index-CVYDpZOv.js",
       "status": 200
     }
   ]
